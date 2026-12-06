@@ -200,16 +200,7 @@ class BrowserApp : Application(), coil.ImageLoaderFactory {
 
         // uBlock Origin, bundled with the app (see THIRD_PARTY.md); every profile gets its own copy.
         applicationScope.launch(Dispatchers.Main) {
-            try {
-                components.engine.installBuiltInWebExtension(
-                    url = com.prirai.android.nira.addons.BundledExtensions.UBLOCK_URL,
-                    id = com.prirai.android.nira.addons.BundledExtensions.UBLOCK_ID,
-                    onSuccess = { },
-                    onError = { err -> android.util.Log.e("uBlock", "install FAILED", err) }
-                )
-            } catch (e: Exception) {
-                android.util.Log.e("uBlock", "install exception", e)
-            }
+            com.prirai.android.nira.addons.BundledExtensions.installUblock(this@BrowserApp)
         }
 
         // Extensions chosen for this profile (from the app-wide list)

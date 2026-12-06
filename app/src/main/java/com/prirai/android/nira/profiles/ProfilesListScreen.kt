@@ -69,6 +69,7 @@ internal fun ProfilesListScreen(
     runningName: String?,
     onResumeRunning: () -> Unit,
     onExtensions: () -> Unit,
+    onSettings: () -> Unit,
     onLaunch: (BrowserProfile) -> Unit,
     onEdit: (BrowserProfile) -> Unit,
     onAdd: () -> Unit,
@@ -87,6 +88,12 @@ internal fun ProfilesListScreen(
             CenterAlignedTopAppBar(
                 title = { Text(stringResource(R.string.np_profiles_title)) },
                 actions = {
+                    androidx.compose.material3.IconButton(onClick = onSettings) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.np_settings_title),
+                        )
+                    }
                     androidx.compose.material3.IconButton(onClick = onExtensions) {
                         Icon(
                             androidx.compose.ui.res.painterResource(R.drawable.mozac_ic_extension_24),

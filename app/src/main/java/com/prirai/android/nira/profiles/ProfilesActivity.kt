@@ -88,6 +88,7 @@ private fun ProfilesApp(resumeTick: Int) {
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var showExtensions by rememberSaveable { mutableStateOf(false) }
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     // profile to launch (second = the running browser must be replaced), and a pending "switch?" question
     var launchTarget by remember { mutableStateOf<Pair<BrowserProfile, Boolean>?>(null) }
     var switchTarget by remember { mutableStateOf<BrowserProfile?>(null) }
@@ -132,6 +133,7 @@ private fun ProfilesApp(resumeTick: Int) {
             runningName = runningName,
             onResumeRunning = { ProfileLauncher.resume(activity) },
             onExtensions = { showExtensions = true },
+            onSettings = { showSettings = true },
             onLaunch = { p ->
                 when {
                     runningId == null -> launch(p, replaceRunning = false)
@@ -143,6 +145,8 @@ private fun ProfilesApp(resumeTick: Int) {
             onAdd = { creating = true },
         )
     }
+
+    if (showSettings) SettingsDialog(onClose = { showSettings = false })
 
     switchTarget?.let { target ->
         SwitchProfileDialog(

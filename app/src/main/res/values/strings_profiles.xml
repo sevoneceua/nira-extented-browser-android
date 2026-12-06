@@ -112,4 +112,12 @@
     <string name="np_ext_remove">Remove from the list</string>
     <string name="np_ext_builtin">uBlock Origin is built into every profile and always on. Switch it off for a site with the power button in its popup (puzzle icon in the browser).</string>
     <string name="np_ext_section">Extensions for this profile</string>
+    <string name="np_menu_profiles">Profiles</string>
+    <string name="np_menu_clear_cache">Clear profile cache</string>
+    <string name="np_clear_cache_done">Cache cleared (cookies and extension data kept)</string>
+    <string name="np_settings_title">Settings</string>
+    <string name="np_settings_cache">Page cache size per profile</string>
+    <string name="np_settings_recommended">recommended</string>
+    <string name="np_settings_cache_hint">With 7-10 profiles the cache of all of them adds up: 100 MB each is about 1 GB in total. A smaller cache saves space; pages are then loaded again more often. Applied the next time a profile starts.</string>
+    <string name="np_settings_used">Used by profiles now: %1$d MB</string>
 </resources>

@@ -27,4 +27,13 @@ object ProfileCookies {
             .setNegativeButton(R.string.np_action_cancel, null)
             .show()
     }
+
+    /** Removes cached pages and images only; cookies, logins and extension data stay. */
+    fun clearCache(context: Context) {
+        context.components.engine.clearData(
+            Engine.BrowsingData.select(Engine.BrowsingData.NETWORK_CACHE, Engine.BrowsingData.IMAGE_CACHE),
+            onSuccess = { Toast.makeText(context, R.string.np_clear_cache_done, Toast.LENGTH_SHORT).show() },
+            onError = {},
+        )
+    }
 }

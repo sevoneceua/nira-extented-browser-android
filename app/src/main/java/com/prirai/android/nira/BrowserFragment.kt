@@ -983,51 +983,14 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
 
         menuItems.add(com.prirai.android.nira.components.menu.Material3BrowserMenu.MenuItem.Divider)
 
-        // Profile actions: back to the profile list (this session keeps running) and the profile note
+        // One "Profiles" entry; it opens a list: to profiles, note, clear cookies / cache, close profile
         menuItems.add(
             com.prirai.android.nira.components.menu.Material3BrowserMenu.MenuItem.Action(
-                id = "to_profiles",
-                title = getString(R.string.np_menu_to_profiles),
+                id = "profiles",
+                title = getString(R.string.np_menu_profiles),
                 iconRes = R.drawable.ic_profile,
                 onClick = {
-                    startActivity(
-                        android.content.Intent(requireContext(), com.prirai.android.nira.profiles.ProfilesActivity::class.java)
-                    )
-                }
-            )
-        )
-        menuItems.add(
-            com.prirai.android.nira.components.menu.Material3BrowserMenu.MenuItem.Action(
-                id = "profile_note",
-                title = getString(R.string.np_menu_profile_note),
-                iconRes = R.drawable.ic_profile,
-                onClick = {
-                    com.prirai.android.nira.profiles.ProfileNoteDialog.show(requireContext())
-                }
-            )
-        )
-        menuItems.add(
-            com.prirai.android.nira.components.menu.Material3BrowserMenu.MenuItem.Action(
-                id = "clear_cookies",
-                title = getString(R.string.np_menu_clear_cookies),
-                iconRes = R.drawable.ic_profile,
-                onClick = {
-                    com.prirai.android.nira.profiles.ProfileCookies.confirmAndClear(requireContext())
-                }
-            )
-        )
-        menuItems.add(
-            com.prirai.android.nira.components.menu.Material3BrowserMenu.MenuItem.Action(
-                id = "close_profile",
-                title = getString(R.string.np_menu_close_profile),
-                iconRes = R.drawable.ic_profile,
-                onClick = {
-                    // Back to the profile list and end this session (its tabs are saved).
-                    startActivity(
-                        android.content.Intent(requireContext(), com.prirai.android.nira.profiles.ProfilesActivity::class.java)
-                            .putExtra(com.prirai.android.nira.profiles.ProfilesActivity.EXTRA_CLOSE_PROFILE, true)
-                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    )
+                    com.prirai.android.nira.profiles.ProfileMenu.show(requireContext())
                 }
             )
         )

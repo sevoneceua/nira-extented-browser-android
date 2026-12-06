@@ -49,6 +49,7 @@ object ProfileRuntime {
     @Volatile private var gateway: ProfileGateway? = null
     @Volatile private var denyServer: Socks5Server? = null
     @Volatile private var gatewayPort: Int = 0
+    @Volatile private var cacheMb: Int = AppSettings.DEFAULT_CACHE_MB
 
     /** Exit IP found by our own lookup (compared with what BrowserScan sees). */
     @Volatile var lastKnownExitIp: String? = null
@@ -66,10 +67,17 @@ object ProfileRuntime {
         "geo.enabled" to false,
     )
 
+    /** Fixed page-cache size per profile (the engine's "smart" size would grow with free space). */
+    private fun cachePrefs(): Map<String, Any> = mapOf(
+        "browser.cache.disk.smart_size.enabled" to false,
+        "browser.cache.disk.capacity" to cacheMb * 1024,
+    )
+
     /** Called once when Components is created: picks the profile, starts its gateway, returns the storage context. */
     fun contextFor(app: Application): Context {
         val p = ProfileManager.getInstance(app).getActiveProfile()
         _profile.value = p
+        cacheMb = AppSettings.cacheMb(app)
         startNetwork(p)
         runCatching { File(app.filesDir, RUNNING_FILE).writeText("${p.id}\n${Process.myPid()}\n") }
         return if (p.isDefault) app else ProfileContext(app, p)
@@ -104,8 +112,9 @@ object ProfileRuntime {
 
     /** Extra engine preferences for this profile (merged into the Gecko config file). */
     fun extraPrefs(): Map<String, Any> {
-        val p = profile ?: return persistencePrefs
+        val p = profile ?: return persistencePrefs + cachePrefs()
         val m = LinkedHashMap<String, Any>(persistencePrefs)
+        m.putAll(cachePrefs())
         if (p.proxies.isNotEmpty()) m.putAll(GeckoProxyPrefs.forGateway(gatewayPort, webRtcEnabled = false))
         if (p.language.isNotBlank()) m["intl.accept_languages"] = acceptLanguages(p.language)
         return m

@@ -3,6 +3,15 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.51
+
+### Changed
+- **One "Profiles" entry in the browser menu** (instead of several): it opens a list with To profiles, Profile note, Clear profile cookies, **Clear profile cache** (page cache only; cookies and extension data stay) and Close profile.
+- **Cache size setting** (gear on the profile list): 25 / 50 / 100 / 250 / 500 MB per profile, 100 MB recommended, with the space the profiles use now. Applied when a profile starts.
+
+### Fixed
+- uBlock Origin did not show up. Its install state (and the error, if any) is now shown on the profile page, and if the engine refuses the bundled copy it is installed from addons.mozilla.org instead.
+
 ## 0.5
 
 ### New

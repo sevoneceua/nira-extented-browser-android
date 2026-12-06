@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.prirai.android.nira.R
 import com.prirai.android.nira.proxy.GeoInfo
 import com.prirai.android.nira.profiles.summaryText
+import com.prirai.android.nira.addons.BundledExtensions
 import com.prirai.android.nira.browser.profile.BrowserProfile
 import com.prirai.android.nira.browser.profile.ProfileRuntime
 import com.prirai.android.nira.proxy.GatewayDiagnostics
@@ -156,6 +157,9 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
                 stringResource(R.string.np_info_language),
                 p.language.ifBlank { stringResource(R.string.np_info_device_default, java.util.Locale.getDefault().toLanguageTag()) },
             )
+
+            val ublock by BundledExtensions.ublockStatus.collectAsState()
+            InfoLine("uBlock Origin", ublock)
 
             if (p.note.isNotBlank()) {
                 Text(

@@ -112,4 +112,12 @@
     <string name="np_ext_remove">Убрать из списка</string>
     <string name="np_ext_builtin">uBlock Origin встроен в каждый профиль и всегда включён. Отключить его на сайте можно кнопкой питания в его окне (значок пазла в браузере).</string>
     <string name="np_ext_section">Расширения этого профиля</string>
+    <string name="np_menu_profiles">Профили</string>
+    <string name="np_menu_clear_cache">Очистить кэш профиля</string>
+    <string name="np_clear_cache_done">Кэш очищен (cookies и данные расширений сохранены)</string>
+    <string name="np_settings_title">Настройки</string>
+    <string name="np_settings_cache">Размер кэша страниц на профиль</string>
+    <string name="np_settings_recommended">рекомендуется</string>
+    <string name="np_settings_cache_hint">Когда профилей 7-10, их кэш складывается: по 100 МБ на каждый это около 1 ГБ. Меньший кэш экономит место, но страницы чаще загружаются заново. Применяется при следующем запуске профиля.</string>
+    <string name="np_settings_used">Сейчас занято профилями: %1$d МБ</string>
 </resources>
