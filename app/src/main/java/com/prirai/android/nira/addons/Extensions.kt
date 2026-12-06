@@ -28,7 +28,8 @@ internal fun Map<String, WebExtensionState>.installedUserAddons(
     privateBrowsing: Boolean = false,
 ): List<Addon> {
     return values
-        .filter { !it.isBuiltIn }
+        // uBlock Origin is bundled as a built-in but must stay reachable (popup, per-site switch)
+        .filter { !it.isBuiltIn || it.id == BundledExtensions.UBLOCK_ID }
         .filter { it.allowedInPrivateBrowsing || !privateBrowsing }
         .sortedBy { it.name ?: it.id }
         .map { it.toInstalledAddon() }

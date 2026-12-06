@@ -103,4 +103,5 @@
     <string name="np_chk_gpu">Video card</string>
     <string name="np_chk_bot">Automation detected</string>
     <string name="np_chk_authenticity">Fingerprint authenticity</string>
+    <string name="np_chk_full">Full report</string>
 </resources>

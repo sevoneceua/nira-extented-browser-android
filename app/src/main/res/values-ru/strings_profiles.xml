@@ -103,4 +103,5 @@
     <string name="np_chk_gpu">Видеокарта</string>
     <string name="np_chk_bot">Автоматизация определена</string>
     <string name="np_chk_authenticity">Аутентичность отпечатка</string>
+    <string name="np_chk_full">Полный отчёт</string>
 </resources>

@@ -37,6 +37,7 @@ import com.prirai.android.nira.privacycheck.PrivacyCheck
 fun PrivacyCheckSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val state by PrivacyCheck.state.collectAsState()
+    val stages by PrivacyCheck.stages.collectAsState()
     LaunchedEffect(Unit) { PrivacyCheck.ensureStarted(context) }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -46,10 +47,23 @@ fun PrivacyCheckSection(modifier: Modifier = Modifier) {
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.np_chk_title), style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(
-                onClick = { PrivacyCheck.start(context) },
-                enabled = state != CheckState.Running,
-            ) { Text(stringResource(R.string.np_chk_refresh)) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { PrivacyCheck.start(context, foreground = false) },
+                    enabled = state != CheckState.Running,
+                ) { Text(stringResource(R.string.np_chk_refresh)) }
+                OutlinedButton(
+                    onClick = { PrivacyCheck.start(context, foreground = true) },
+                    enabled = state != CheckState.Running,
+                ) { Text(stringResource(R.string.np_chk_full)) }
+            }
+        }
+        if (state == CheckState.Running || state is CheckState.Failed) {
+            Text(
+                stages.describe(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         when (val st = state) {
             CheckState.Idle -> Unit

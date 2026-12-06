@@ -5,12 +5,14 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import com.prirai.android.nira.R
+import com.prirai.android.nira.browser.profile.BrowserProfile
 import com.prirai.android.nira.browser.profile.ProfileRuntime
 import com.prirai.android.nira.ext.components
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import mozilla.components.concept.engine.EngineSession
+import kotlinx.coroutines.flow.update
+import mozilla.components.browser.state.selector.findTab
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
 import mozilla.components.concept.engine.webextension.WebExtension
@@ -27,10 +29,20 @@ sealed interface CheckState {
     data class Failed(val reason: String) : CheckState
 }
 
+/** Where the check is, so a failure can be traced to its step. */
+data class CheckStages(
+    val extension: Boolean = false,
+    val port: Boolean = false,
+    val page: String = "-",
+    val data: Boolean = false,
+) {
+    fun describe() = "extension ${if (extension) "ok" else "NO"} · channel ${if (port) "ok" else "NO"} · page $page · data ${if (data) "ok" else "NO"}"
+}
+
 /**
- * Extended privacy check shown on the profile start page. The engine loads BrowserScan in a
- * hidden session (so it sees exactly what a website would see: same proxy, same fingerprint);
- * the "niraex-check" built-in extension reads the finished result page and passes it here.
+ * Extended privacy check shown on the profile start page. The engine loads BrowserScan in a tab
+ * (so the site sees exactly what any website would see: same proxy, same fingerprint); the
+ * "niraex-check" built-in extension reads the finished result page and passes it here.
  *
  * Note: this reads a third-party page's text, so it can break when that site changes.
  */
@@ -39,38 +51,40 @@ object PrivacyCheck {
     private const val PORT_NAME = "niraex.check"
     const val EXTENSION_ID = "niraex-check@niraex.local"
     const val EXTENSION_URL = "resource://android/assets/extensions/niraex-check/"
-    private const val SCAN_URL = "https://www.browserscan.net/"
-    private const val CONTAINER = "niraex-check"
-    private const val TIMEOUT_MS = 120_000L
+    const val SCAN_URL = "https://www.browserscan.net/"
+    private const val TIMEOUT_MS = 150_000L
 
     private val _state = MutableStateFlow<CheckState>(CheckState.Idle)
     val state: StateFlow<CheckState> = _state.asStateFlow()
+    private val _stages = MutableStateFlow(CheckStages())
+    val stages: StateFlow<CheckStages> = _stages.asStateFlow()
 
     private val main = Handler(Looper.getMainLooper())
-    @Volatile private var bridgeReady = false
     @Volatile private var autoStarted = false
-    private var session: EngineSession? = null
-    private var timeout: Runnable? = null
     private var appContext: Context? = null
-    @Volatile private var waitingForBridge = false
+    private var scanTabId: String? = null
+    private var closeTabAfter = true
+    private var timeout: Runnable? = null
+    private var poller: Runnable? = null
 
     /** Called once the built-in extension is installed. */
     fun attach(extension: WebExtension) {
+        _stages.update { it.copy(extension = true) }
         val handler = object : MessageHandler {
             override fun onPortConnected(port: Port) {
-                bridgeReady = true
-                if (waitingForBridge) {
-                    waitingForBridge = false
-                    appContext?.let { ctx -> main.post { startScan(ctx) } }
-                }
+                _stages.update { it.copy(port = true) }
             }
 
             override fun onPortDisconnected(port: Port) {
-                bridgeReady = false
+                _stages.update { it.copy(port = false) }
             }
 
             override fun onPortMessage(message: Any, port: Port) {
-                val json = message as? JSONObject ?: return
+                val json = (message as? JSONObject) ?: runCatching { JSONObject(message.toString()) }.getOrNull()
+                if (json == null) {
+                    Log.w(TAG, "message of unexpected type ${message.javaClass.name}")
+                    return
+                }
                 if (json.optString("type") != "niraex.check.result") return
                 val result = json.optJSONObject("result") ?: return
                 main.post { finish(result) }
@@ -79,59 +93,87 @@ object PrivacyCheck {
         extension.registerBackgroundMessageHandler(PORT_NAME, handler)
     }
 
-    /** Runs the check once per browser start (when the start page opens); never repeats by itself. */
+    /** Runs the check once per browser start (when the start page opens). */
     fun ensureStarted(context: Context) {
         if (autoStarted) return
         autoStarted = true
-        start(context)
+        start(context, foreground = false)
     }
 
-    fun start(context: Context) {
+    /**
+     * [foreground] = open the BrowserScan page in a tab the user can see (and keep); otherwise a
+     * background tab is used and closed afterwards.
+     */
+    fun start(context: Context, foreground: Boolean) {
         if (_state.value == CheckState.Running) return
-        _state.value = CheckState.Running
         appContext = context.applicationContext
-        if (bridgeReady) startScan(context.applicationContext) else waitingForBridge = true
+        _state.value = CheckState.Running
+        _stages.update { it.copy(page = "-", data = false) }
+        closeTabAfter = !foreground
+        try {
+            val comps = context.applicationContext.components
+            val contextId = ProfileRuntime.profile?.let { BrowserProfile.contextIdFor(profile = it, isPrivate = false) }
+            scanTabId = comps.tabsUseCases.addTab.invoke(url = SCAN_URL, selectTab = foreground, contextId = contextId)
+        } catch (t: Throwable) {
+            Log.w(TAG, "could not open the scan tab", t)
+            fail("could not open the page: ${t.javaClass.simpleName}")
+            return
+        }
+        poller = object : Runnable {
+            override fun run() {
+                if (_state.value != CheckState.Running) return
+                val id = scanTabId
+                val tab = id?.let { appContext?.components?.store?.state?.findTab(it) }
+                _stages.update {
+                    it.copy(
+                        page = when {
+                            id == null -> "-"
+                            tab == null -> "tab closed"
+                            tab.content.loading -> "loading ${tab.content.progress}%"
+                            else -> "loaded"
+                        },
+                    )
+                }
+                if (id != null && tab == null && !closeTabAfter) {
+                    fail("the page was closed before the result arrived")
+                    return
+                }
+                main.postDelayed(this, 1000)
+            }
+        }.also { main.postDelayed(it, 1000) }
         timeout?.let { main.removeCallbacks(it) }
         timeout = Runnable { fail("timeout") }.also { main.postDelayed(it, TIMEOUT_MS) }
     }
 
-    private fun startScan(context: Context) {
-        try {
-            closeSession()
-            val engine = context.components.engine
-            val s = engine.createSession(false, CONTAINER)
-            session = s
-            s.loadUrl(SCAN_URL)
-        } catch (t: Throwable) {
-            Log.w(TAG, "could not start the scan", t)
-            fail(t.javaClass.simpleName)
-        }
-    }
-
     private fun finish(result: JSONObject) {
-        if (_state.value != CheckState.Running) return
+        val ctx = appContext ?: return
         timeout?.let { main.removeCallbacks(it) }
-        closeSession()
+        poller?.let { main.removeCallbacks(it) }
+        _stages.update { it.copy(data = true) }
         val rows = try {
-            summarize(appContext ?: return, result)
+            summarize(ctx, result)
         } catch (t: Throwable) {
             Log.w(TAG, "could not read the result", t)
             _state.value = CheckState.Failed("unreadable result")
             return
         }
         _state.value = CheckState.Done(rows, System.currentTimeMillis())
+        closeScanTab()
     }
 
     private fun fail(reason: String) {
         timeout?.let { main.removeCallbacks(it) }
-        waitingForBridge = false
-        closeSession()
+        poller?.let { main.removeCallbacks(it) }
+        closeScanTab()
         if (_state.value == CheckState.Running) _state.value = CheckState.Failed(reason)
     }
 
-    private fun closeSession() {
-        session?.let { runCatching { it.close() } }
-        session = null
+    private fun closeScanTab() {
+        val id = scanTabId
+        scanTabId = null
+        if (id != null && closeTabAfter) {
+            runCatching { appContext?.components?.tabsUseCases?.removeTab?.invoke(id) }
+        }
     }
 
     /** Port of the page checks (status colours and consistency rules). */
