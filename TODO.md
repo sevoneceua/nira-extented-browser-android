@@ -14,8 +14,8 @@ items move to the changelog when a version is published (see "Publishing rules" 
 - [ ] Random fingerprint from a template on each launch (optional)
 
 ## Later
-- [ ] uBlock Origin built in and on by default; switch off per site
-- [ ] Install extensions from the profile list screen (AMO / XPI), per-profile extension sets
+- [ ] uBlock Origin updates (it is bundled; update it with each release, or add automatic updating)
+- [ ] Extensions: install from a local XPI file; show extension names/icons from AMO; remember a declined install
 - [ ] Cookie manager in the profile settings: view, edit, delete, import/export (clearing from inside a running profile is done)
 - [ ] Backup / restore of all or selected profiles to a file (optionally encrypted), moving to another device
 - [ ] Move profiles to microSD (archive on card, work on internal storage); cache limits per profile

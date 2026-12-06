@@ -68,6 +68,7 @@ internal fun ProfilesListScreen(
     profiles: List<BrowserProfile>,
     runningName: String?,
     onResumeRunning: () -> Unit,
+    onExtensions: () -> Unit,
     onLaunch: (BrowserProfile) -> Unit,
     onEdit: (BrowserProfile) -> Unit,
     onAdd: () -> Unit,
@@ -82,7 +83,19 @@ internal fun ProfilesListScreen(
         )
     }
     Scaffold(
-        topBar = { CenterAlignedTopAppBar(title = { Text(stringResource(R.string.np_profiles_title)) }) },
+        topBar = {
+            CenterAlignedTopAppBar(
+                title = { Text(stringResource(R.string.np_profiles_title)) },
+                actions = {
+                    androidx.compose.material3.IconButton(onClick = onExtensions) {
+                        Icon(
+                            androidx.compose.material.icons.Icons.Default.Extension,
+                            contentDescription = stringResource(R.string.np_ext_title),
+                        )
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = onAdd) {
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.np_profiles_add))

@@ -124,6 +124,8 @@ internal fun ProfileEditScreen(
             }
         }
     }
+    val catalog = remember { com.prirai.android.nira.addons.ExtensionCatalog.list(context) }
+    val selectedExt = remember(profile?.id) { mutableStateListOf<String>().apply { addAll(profile?.extensions ?: emptyList()) } }
     var error by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -165,6 +167,7 @@ internal fun ProfileEditScreen(
                 language = language.trim(),
                 timezone = timezone.trim(),
                 proxies = proxies.map { it.toEntry() },
+                extensions = selectedExt.filter { slug -> catalog.any { it.slug == slug } },
             ),
         )
     }
@@ -264,6 +267,19 @@ internal fun ProfileEditScreen(
             OutlinedButton(onClick = { proxies.add(ProxyDraft()) }) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Text(stringResource(R.string.np_proxy_add), modifier = Modifier.padding(start = 8.dp))
+            }
+
+            if (catalog.isNotEmpty()) {
+                Text(stringResource(R.string.np_ext_section), style = MaterialTheme.typography.titleMedium)
+                catalog.forEach { ext ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Checkbox(
+                            checked = ext.slug in selectedExt,
+                            onCheckedChange = { on -> if (on) selectedExt.add(ext.slug) else selectedExt.remove(ext.slug) },
+                        )
+                        Text(ext.name, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
             }
 
             error?.let {

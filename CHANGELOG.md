@@ -3,6 +3,16 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.5
+
+### New
+- **uBlock Origin is built in** (version 1.77.4, bundled; GPLv3, see `THIRD_PARTY.md`) and on in every profile, each profile with its own settings and filter lists. It is reachable from the extensions menu (puzzle icon); the power button in its popup switches it off for a site.
+- **Extensions from the profile list screen.** A new "Extensions" button on the main screen opens an app-wide list: add an extension by its addons.mozilla.org link or name. In the profile settings you tick which of them a profile gets; each is installed into that profile when it starts (through its own proxy chain, with the browser's normal permission prompt).
+- **The privacy check now runs in a tab** and shows the step it is at (extension / channel / page / data) when it fails, and the channel from the extension retries until the app answers. A new **"Full report"** button opens BrowserScan in a visible tab; the result is read from it too.
+
+### Changed
+- The check no longer uses a hidden engine session (it never completed on devices).
+
 ## 0.4
 
 ### New

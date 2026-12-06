@@ -212,6 +212,12 @@ class BrowserApp : Application(), coil.ImageLoaderFactory {
             }
         }
 
+        // Extensions chosen for this profile (from the app-wide list)
+        applicationScope.launch(Dispatchers.Main) {
+            kotlinx.coroutines.delay(5000)
+            com.prirai.android.nira.addons.ProfileExtensions.ensureInstalled(this@BrowserApp)
+        }
+
         // Install the FxA WebChannel extension for OOB redirect handling
         applicationScope.launch(Dispatchers.Main) {
             try {

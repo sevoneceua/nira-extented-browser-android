@@ -104,4 +104,12 @@
     <string name="np_chk_bot">Automation detected</string>
     <string name="np_chk_authenticity">Fingerprint authenticity</string>
     <string name="np_chk_full">Full report</string>
+    <string name="np_ext_title">Extensions</string>
+    <string name="np_ext_add">Add extension</string>
+    <string name="np_ext_add_hint">A link to the extension on addons.mozilla.org, or its name in the link (for example dark-reader). It is installed into a profile when that profile starts, if you tick it in the profile settings.</string>
+    <string name="np_ext_invalid">That does not look like an addons.mozilla.org link or extension name</string>
+    <string name="np_ext_none">No extensions added yet. Tap + to add one.</string>
+    <string name="np_ext_remove">Remove from the list</string>
+    <string name="np_ext_builtin">uBlock Origin is built into every profile and always on. Switch it off for a site with the power button in its popup (puzzle icon in the browser).</string>
+    <string name="np_ext_section">Extensions for this profile</string>
 </resources>

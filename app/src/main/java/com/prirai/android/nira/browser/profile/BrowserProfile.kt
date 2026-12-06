@@ -30,6 +30,8 @@ data class BrowserProfile(
     val timezone: String = "",
     /** Time zone found for the exit IP at the last launch; used when [timezone] is "auto". */
     val detectedTimezone: String = "",
+    /** Slugs (addons.mozilla.org) of the extensions this profile gets, from the app-wide list. */
+    val extensions: List<String> = emptyList(),
 ) {
     /** The time zone the engine should present, or empty for the device's own. */
     val effectiveTimezone: String get() = when (timezone) {

@@ -104,4 +104,12 @@
     <string name="np_chk_bot">Автоматизация определена</string>
     <string name="np_chk_authenticity">Аутентичность отпечатка</string>
     <string name="np_chk_full">Полный отчёт</string>
+    <string name="np_ext_title">Расширения</string>
+    <string name="np_ext_add">Добавить расширение</string>
+    <string name="np_ext_add_hint">Ссылка на расширение на addons.mozilla.org или его имя из ссылки (например dark-reader). Оно ставится в профиль при его запуске, если отметить его в настройках профиля.</string>
+    <string name="np_ext_invalid">Это не похоже на ссылку addons.mozilla.org или имя расширения</string>
+    <string name="np_ext_none">Расширений пока нет. Нажмите +, чтобы добавить.</string>
+    <string name="np_ext_remove">Убрать из списка</string>
+    <string name="np_ext_builtin">uBlock Origin встроен в каждый профиль и всегда включён. Отключить его на сайте можно кнопкой питания в его окне (значок пазла в браузере).</string>
+    <string name="np_ext_section">Расширения этого профиля</string>
 </resources>
