@@ -90,7 +90,7 @@ internal fun ProfilesListScreen(
                 actions = {
                     androidx.compose.material3.IconButton(onClick = onSettings) {
                         Icon(
-                            androidx.compose.material.icons.Icons.Default.Settings,
+                            androidx.compose.ui.res.painterResource(R.drawable.ic_round_settings),
                             contentDescription = stringResource(R.string.np_settings_title),
                         )
                     }
