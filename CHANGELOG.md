@@ -3,6 +3,16 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.6
+
+### Fixed
+- **The privacy check could never finish** ("channel NO ... timeout"): the result is now handed over through the title of the check tab instead of an extension message channel, which never connected. The status line now shows what the page script sees ("sections=… ip=… auth=…"), so a failure can be traced.
+- **Layout of the check block**: the "Full report" button was squashed into a thin column and left a large empty gap. Both buttons are now side by side and always visible.
+
+### New
+- The detailed rows of the check are a **spoiler** (collapsed by default; tap the title). A one-line summary stays visible.
+- A small **animated emoji** is shown while the check runs.
+
 ## 0.51
 
 ### Changed

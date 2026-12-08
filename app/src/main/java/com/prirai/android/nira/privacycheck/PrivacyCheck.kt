@@ -32,11 +32,11 @@ sealed interface CheckState {
 /** Where the check is, so a failure can be traced to its step. */
 data class CheckStages(
     val extension: Boolean = false,
-    val port: Boolean = false,
+    val script: String = "-",
     val page: String = "-",
     val data: Boolean = false,
 ) {
-    fun describe() = "extension ${if (extension) "ok" else "NO"} · channel ${if (port) "ok" else "NO"} · page $page · data ${if (data) "ok" else "NO"}"
+    fun describe() = "extension ${if (extension) "ok" else "NO"} · page $page · script $script · data ${if (data) "ok" else "NO"}"
 }
 
 /**
@@ -72,11 +72,9 @@ object PrivacyCheck {
         _stages.update { it.copy(extension = true) }
         val handler = object : MessageHandler {
             override fun onPortConnected(port: Port) {
-                _stages.update { it.copy(port = true) }
             }
 
             override fun onPortDisconnected(port: Port) {
-                _stages.update { it.copy(port = false) }
             }
 
             override fun onPortMessage(message: Any, port: Port) {
@@ -108,7 +106,7 @@ object PrivacyCheck {
         if (_state.value == CheckState.Running) return
         appContext = context.applicationContext
         _state.value = CheckState.Running
-        _stages.update { it.copy(page = "-", data = false) }
+        _stages.update { it.copy(page = "-", script = "-", data = false) }
         closeTabAfter = !foreground
         try {
             val comps = context.applicationContext.components
@@ -137,6 +135,20 @@ object PrivacyCheck {
                 if (id != null && tab == null && !closeTabAfter) {
                     fail("the page was closed before the result arrived")
                     return
+                }
+                // the content script reports through the tab title (see content.js)
+                val title = tab?.content?.title.orEmpty()
+                if (title.startsWith("NIRAEX1:")) {
+                    val parsed = runCatching {
+                        JSONObject(String(android.util.Base64.decode(title.removePrefix("NIRAEX1:"), android.util.Base64.DEFAULT), Charsets.UTF_8))
+                    }.getOrNull()
+                    if (parsed != null) {
+                        finish(parsed)
+                        return
+                    }
+                    _stages.update { it.copy(script = "result unreadable") }
+                } else if (title.startsWith("NIRAEX0:")) {
+                    _stages.update { it.copy(script = title.removePrefix("NIRAEX0:").take(110)) }
                 }
                 main.postDelayed(this, 1000)
             }
