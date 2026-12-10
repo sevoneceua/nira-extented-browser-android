@@ -81,6 +81,7 @@
     <string name="np_clear_cookies_title">Clear cookies?</string>
     <string name="np_clear_cookies_text">All cookies of profile “%1$s” will be deleted; you will be signed out of sites.</string>
     <string name="np_clear_cookies_done">Cookies cleared</string>
+    <string name="np_ublock_on">on</string>
     <string name="np_chk_title">Extended privacy check</string>
     <string name="np_chk_refresh">Refresh</string>
     <string name="np_chk_running">Checking through this profile… (can take up to a minute)</string>
@@ -104,6 +105,12 @@
     <string name="np_chk_bot">Automation detected</string>
     <string name="np_chk_authenticity">Fingerprint authenticity</string>
     <string name="np_chk_full">Full report</string>
+    <string name="np_chk_restart">Restart</string>
+    <string name="np_chk_diag">Diagnostics</string>
+    <string name="np_chk_show">show</string>
+    <string name="np_chk_hide">hide</string>
+    <string name="np_chk_diag_copy">Copy diagnostics</string>
+    <string name="np_chk_diag_copied">Copied — send this text with the report</string>
     <string name="np_ext_title">Extensions</string>
     <string name="np_ext_add">Add extension</string>
     <string name="np_ext_add_hint">A link to the extension on addons.mozilla.org, or its name in the link (for example dark-reader). It is installed into a profile when that profile starts, if you tick it in the profile settings.</string>

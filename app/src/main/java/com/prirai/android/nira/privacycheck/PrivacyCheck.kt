@@ -1,10 +1,13 @@
 package com.prirai.android.nira.privacycheck
 
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.prirai.android.nira.BuildConfig
 import com.prirai.android.nira.R
+import com.prirai.android.nira.addons.BundledExtensions
 import com.prirai.android.nira.browser.profile.BrowserProfile
 import com.prirai.android.nira.browser.profile.ProfileRuntime
 import com.prirai.android.nira.ext.components
@@ -45,6 +48,10 @@ data class CheckStages(
  * "niraex-check" built-in extension reads the finished result page and passes it here.
  *
  * Note: this reads a third-party page's text, so it can break when that site changes.
+ *
+ * Threading: everything that touches [_state] runs on the main looper. Every run gets a
+ * [generation]; callbacks carrying an older generation are dropped, which is what makes a
+ * restart safe (the watchdog/poller of the aborted run can no longer write the state).
  */
 object PrivacyCheck {
     private const val TAG = "PrivacyCheck"
@@ -52,7 +59,13 @@ object PrivacyCheck {
     const val EXTENSION_ID = "niraex-check@niraex.local"
     const val EXTENSION_URL = "resource://android/assets/extensions/niraex-check/"
     const val SCAN_URL = "https://www.browserscan.net/"
-    private const val TIMEOUT_MS = 150_000L
+
+    /** Hard cap of one run. The buttons are usable again as soon as it fires. */
+    private const val WATCHDOG_MS = 60_000L
+    private const val POLL_MS = 1_000L
+
+    /** The page tab has to disappear twice in a row before we call it closed (store lag). */
+    private const val CLOSED_TABS_BEFORE_FAIL = 2
 
     private val _state = MutableStateFlow<CheckState>(CheckState.Idle)
     val state: StateFlow<CheckState> = _state.asStateFlow()
@@ -61,11 +74,19 @@ object PrivacyCheck {
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var autoStarted = false
+    @Volatile private var generation = 0
+    @Volatile private var startedAt = 0L
+    @Volatile private var finishedAt = 0L
+
     private var appContext: Context? = null
     private var scanTabId: String? = null
     private var closeTabAfter = true
     private var timeout: Runnable? = null
     private var poller: Runnable? = null
+
+    @Volatile private var lastTabSummary = "-"
+    @Volatile private var lastTitleSummary = "-"
+    @Volatile private var missingTabs = 0
 
     /** Called once the built-in extension is installed. */
     fun attach(extension: WebExtension) {
@@ -85,7 +106,8 @@ object PrivacyCheck {
                 }
                 if (json.optString("type") != "niraex.check.result") return
                 val result = json.optJSONObject("result") ?: return
-                main.post { finish(result) }
+                val gen = generation
+                main.post { finish(gen, result) }
             }
         }
         extension.registerBackgroundMessageHandler(PORT_NAME, handler)
@@ -98,86 +120,151 @@ object PrivacyCheck {
         start(context, foreground = false)
     }
 
+    /** True while a run is in flight; the UI uses it for the "restart" wording. */
+    val isRunning: Boolean get() = _state.value == CheckState.Running
+
     /**
+     * Runs the check.
+     *
      * [foreground] = open the BrowserScan page in a tab the user can see (and keep); otherwise a
-     * background tab is used and closed afterwards.
+     * background tab is used and closed afterwards. [restart] = take over from a run that is
+     * already in flight instead of doing nothing: without it a stuck run blocks every later
+     * attempt until the watchdog fires.
      */
-    fun start(context: Context, foreground: Boolean) {
-        if (_state.value == CheckState.Running) return
+    fun start(context: Context, foreground: Boolean, restart: Boolean = true) {
+        if (_state.value == CheckState.Running) {
+            if (!restart) return
+            abortRun("restarted")
+        }
         appContext = context.applicationContext
-        _state.value = CheckState.Running
-        _stages.update { it.copy(page = "-", script = "-", data = false) }
+        val gen = ++generation
+        startedAt = System.currentTimeMillis()
+        finishedAt = 0L
+        missingTabs = 0
         closeTabAfter = !foreground
+        scanTabId = null
+        lastTabSummary = "starting"
+        lastTitleSummary = "-"
+        _stages.update { CheckStages(extension = it.extension) }
+        _state.value = CheckState.Running
         try {
             val comps = context.applicationContext.components
             val contextId = ProfileRuntime.profile?.let { BrowserProfile.contextIdFor(profile = it, isPrivate = false) }
             scanTabId = comps.tabsUseCases.addTab.invoke(url = SCAN_URL, selectTab = foreground, contextId = contextId)
         } catch (t: Throwable) {
             Log.w(TAG, "could not open the scan tab", t)
-            fail("could not open the page: ${t.javaClass.simpleName}")
+            fail(gen, "could not open the page: ${t.javaClass.simpleName}")
             return
         }
-        poller = object : Runnable {
+        schedulePoll(gen)
+        scheduleWatchdog(gen)
+    }
+
+    /** Ends the current run without producing a result. */
+    fun stop(reason: String = "stopped") {
+        generation++
+        clearCallbacks()
+        closeScanTab()
+        if (_state.value == CheckState.Running) {
+            _state.value = CheckState.Failed(reason)
+            finishedAt = System.currentTimeMillis()
+        }
+    }
+
+    private fun abortRun(reason: String) = stop(reason)
+
+    private fun schedulePoll(gen: Int) {
+        poller?.let { main.removeCallbacks(it) }
+        val tick = object : Runnable {
             override fun run() {
-                if (_state.value != CheckState.Running) return
+                if (gen != generation || _state.value != CheckState.Running) return
                 val id = scanTabId
-                val tab = id?.let { appContext?.components?.store?.state?.findTab(it) }
-                _stages.update {
-                    it.copy(
-                        page = when {
-                            id == null -> "-"
-                            tab == null -> "tab closed"
-                            tab.content.loading -> "loading ${tab.content.progress}%"
-                            else -> "loaded"
-                        },
-                    )
+                val tab = id?.let { runCatching { appContext?.components?.store?.state?.findTab(it) }.getOrNull() }
+                lastTabSummary = when {
+                    id == null -> "no tab"
+                    tab == null -> "tab closed"
+                    tab.content.loading -> "loading ${tab.content.progress}%"
+                    else -> "loaded"
                 }
-                if (id != null && tab == null && !closeTabAfter) {
-                    fail("the page was closed before the result arrived")
-                    return
+                _stages.update { it.copy(page = lastTabSummary) }
+                if (id != null && tab == null) {
+                    if (++missingTabs >= CLOSED_TABS_BEFORE_FAIL) {
+                        fail(gen, "the page was closed before the result arrived")
+                        return
+                    }
+                } else {
+                    missingTabs = 0
                 }
                 // the content script reports through the tab title (see content.js)
                 val title = tab?.content?.title.orEmpty()
-                if (title.startsWith("NIRAEX1:")) {
-                    val parsed = runCatching {
-                        JSONObject(String(android.util.Base64.decode(title.removePrefix("NIRAEX1:"), android.util.Base64.DEFAULT), Charsets.UTF_8))
-                    }.getOrNull()
-                    if (parsed != null) {
-                        finish(parsed)
-                        return
+                if (title.isNotEmpty()) lastTitleSummary = title.take(90)
+                when (CheckChannel.kind(title)) {
+                    CheckChannel.Kind.RESULT -> {
+                        val json = CheckChannel.resultJson(title)
+                        val parsed = json?.let { runCatching { JSONObject(it) }.getOrNull() }
+                        if (parsed != null) {
+                            finish(gen, parsed)
+                            return
+                        }
+                        // most likely a title that Gecko or the site cut short
+                        _stages.update { it.copy(script = "result unreadable (${json?.length ?: 0} chars)") }
                     }
-                    _stages.update { it.copy(script = "result unreadable") }
-                } else if (title.startsWith("NIRAEX0:")) {
-                    _stages.update { it.copy(script = title.removePrefix("NIRAEX0:").take(110)) }
+
+                    CheckChannel.Kind.PROGRESS -> _stages.update { it.copy(script = CheckChannel.progressOf(title)) }
+
+                    CheckChannel.Kind.NONE -> Unit
                 }
-                main.postDelayed(this, 1000)
+                main.postDelayed(this, POLL_MS)
             }
-        }.also { main.postDelayed(it, 1000) }
-        timeout?.let { main.removeCallbacks(it) }
-        timeout = Runnable { fail("timeout") }.also { main.postDelayed(it, TIMEOUT_MS) }
+        }
+        poller = tick
+        main.postDelayed(tick, POLL_MS)
     }
 
-    private fun finish(result: JSONObject) {
-        val ctx = appContext ?: return
+    private fun scheduleWatchdog(gen: Int) {
+        timeout?.let { main.removeCallbacks(it) }
+        val r = Runnable {
+            if (gen != generation) return@Runnable
+            fail(gen, "timeout after ${WATCHDOG_MS / 1000}s · ${_stages.value.describe()}")
+        }
+        timeout = r
+        main.postDelayed(r, WATCHDOG_MS)
+    }
+
+    private fun clearCallbacks() {
         timeout?.let { main.removeCallbacks(it) }
         poller?.let { main.removeCallbacks(it) }
+        timeout = null
+        poller = null
+    }
+
+    private fun finish(gen: Int, result: JSONObject) {
+        if (gen != generation) return
+        val ctx = appContext ?: return
+        clearCallbacks()
         _stages.update { it.copy(data = true) }
         val rows = try {
             summarize(ctx, result)
         } catch (t: Throwable) {
             Log.w(TAG, "could not read the result", t)
             _state.value = CheckState.Failed("unreadable result")
+            finishedAt = System.currentTimeMillis()
+            closeScanTab()
             return
         }
         _state.value = CheckState.Done(rows, System.currentTimeMillis())
+        finishedAt = System.currentTimeMillis()
         closeScanTab()
     }
 
-    private fun fail(reason: String) {
-        timeout?.let { main.removeCallbacks(it) }
-        poller?.let { main.removeCallbacks(it) }
+    private fun fail(gen: Int, reason: String) {
+        if (gen != generation) return
+        clearCallbacks()
         closeScanTab()
-        if (_state.value == CheckState.Running) _state.value = CheckState.Failed(reason)
+        if (_state.value == CheckState.Running) {
+            _state.value = CheckState.Failed(reason)
+            finishedAt = System.currentTimeMillis()
+        }
     }
 
     private fun closeScanTab() {
@@ -186,6 +273,39 @@ object PrivacyCheck {
         if (id != null && closeTabAfter) {
             runCatching { appContext?.components?.tabsUseCases?.removeTab?.invoke(id) }
         }
+    }
+
+    /**
+     * Plain-text state of everything the check touches, for the "copy diagnostics" button on the
+     * start page. Deliberately free of proxy hosts and credentials: only types and counts.
+     */
+    fun diagnostics(context: Context): String {
+        val app = context.applicationContext
+        val profile = ProfileRuntime.profile
+        val gateway = runCatching { ProfileRuntime.status.value }.getOrNull()
+        val extInstalled = runCatching { app.components.store.state.extensions.containsKey(EXTENSION_ID) }.getOrNull()
+        val elapsed = when {
+            _state.value == CheckState.Running && startedAt != 0L -> (System.currentTimeMillis() - startedAt) / 1000
+            finishedAt != 0L && startedAt != 0L -> (finishedAt - startedAt) / 1000
+            else -> 0L
+        }
+        return buildString {
+            appendLine("NiraEx ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · android ${Build.VERSION.SDK_INT}")
+            appendLine("profile: ${profile?.name ?: "?"} · ${if (profile?.isDefault == true) "default" else "isolated"} · chosen extensions ${profile?.extensions?.size ?: 0}")
+            appendLine("proxies: ${profile?.proxies?.joinToString { it.type.name } ?: "direct"} · active ${gateway?.currentProxyId ?: "-"} · allDown ${gateway?.allDown}")
+            appendLine("exit ip: ${ProfileRuntime.lastKnownExitIp ?: "-"} · ublock: ${BundledExtensions.ublockStatus.value}")
+            appendLine("check: ${_state.value.describeForDiagnostics()} · generation $generation · ${elapsed}s")
+            appendLine("stages: ${_stages.value.describe()}")
+            appendLine("scan: url $SCAN_URL · tab ${scanTabId ?: "-"} · $lastTabSummary · keep ${if (closeTabAfter) "no" else "yes"}")
+            append("page title: $lastTitleSummary")
+        }
+    }
+
+    private fun CheckState.describeForDiagnostics() = when (this) {
+        is CheckState.Idle -> "idle"
+        is CheckState.Running -> "running"
+        is CheckState.Done -> "done (${rows.size} rows)"
+        is CheckState.Failed -> "failed: $reason"
     }
 
     /** Port of the page checks (status colours and consistency rules). */

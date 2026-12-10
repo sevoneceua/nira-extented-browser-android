@@ -44,10 +44,24 @@ android {
         jvmToolchain(17)
     }
 
+    signingConfigs {
+        // Shared debug key, committed on purpose. AGP otherwise generates a fresh debug
+        // keystore per machine, so a debug APK from CI could not be installed over a debug
+        // APK from an earlier run (or from another laptop) - "app not installed".
+        debug {
+            storeFile file("keystore/niraex-debug.jks")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+
     buildTypes {
         release {
-            minifyEnabled = true
-            shrinkResources = true
+            // '-PniraexNoMinify' turns R8 off: the CI "beta" APK is then release-signed and
+            // installable over the published app, but keeps readable stack traces.
+            minifyEnabled = !project.hasProperty('niraexNoMinify')
+            shrinkResources = !project.hasProperty('niraexNoMinify')
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {

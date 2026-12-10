@@ -3,6 +3,38 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.61
+
+### Fixed
+- **The "checking" animation was frozen.** It decoded a GIF through an API that needs Android 12
+  while the code only asked for Android 9, and started the drawable before the view was on screen.
+  The indicator is now drawn by Compose itself (a rotating arc in the theme colour), so it spins on
+  every supported Android version and costs no 174 kB asset decode.
+- **The check could lock the section forever.** A stuck run kept the state at "running", which
+  disabled *Refresh* and *Full report*, and a second tap did nothing. Tapping either button now
+  takes over the old run (its timers and its page tab are released first), and a hard 60 s watchdog
+  ends any run with a reason. There is no state in which the buttons are dead.
+- **A closed page tab ended as "timeout" after 2.5 minutes.** The tab is now checked on every
+  second tick; two consecutive misses end the run with "the page was closed before the result
+  arrived".
+- **The profile card could hang on "..."** when a proxy connects but never answers: exit-IP lookup
+  and per-proxy tests are capped at 20 s and report `no answer in 20 s`.
+- uBlock Origin on the profile page no longer prints engine jargon ("ok (built in)") when it is
+  fine; the raw text is kept for failures, where it is the only clue.
+
+### New
+- **Diagnostics** under the check: an expandable block with app version, Android API, profile,
+  proxy types and gateway state, which step the check is at, the page tab state and the last
+  reported title. One button copies it, so a failing check can be reported without logcat.
+- Debug builds from any machine share one signing key (`app/keystore/niraex-debug.jks`, a
+  throwaway debug key), so a CI debug APK installs over a previously installed debug APK instead
+  of "app not installed".
+
+### Build
+- `Dev build` also produces a **beta APK**: release-signed (so it installs over the published app
+  and keeps profiles and proxies) but without R8, so traces are readable. It is skipped when the
+  repository has no signing secrets; the debug APK is always uploaded.
+
 ## 0.6
 
 ### Fixed

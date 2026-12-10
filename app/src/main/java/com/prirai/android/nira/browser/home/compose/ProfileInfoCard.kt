@@ -36,7 +36,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.TimeZone
+
+private const val GEO_MS = 20_000L
+private const val PROXY_TEST_MS = 20_000L
 
 private fun typeName(t: ProxyType) = when (t) {
     ProxyType.SOCKS5 -> "SOCKS5"
@@ -72,16 +76,19 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
         }
     }
 
-    // Runs every time the home page of this profile opens.
+    // Runs every time the home page of this profile opens. Every call is capped: a black-holed
+    // proxy or a DNS that never answers must not leave the card on "…" forever.
     LaunchedEffect(p.id) {
         exitDone = false
         checks = p.proxies.associate { it.id to null }
         coroutineScope {
-            val exitJob = async(Dispatchers.IO) { ProfileRuntime.fetchGeo() }
-            val proxyJobs = p.proxies.map { pe -> async(Dispatchers.IO) { pe.id to ProxyTester.test(pe) } }
+            val exitJob = async(Dispatchers.IO) { withTimeoutOrNull(GEO_MS) { ProfileRuntime.fetchGeo() } }
+            val proxyJobs = p.proxies.map { pe ->
+                async(Dispatchers.IO) { pe.id to withTimeoutOrNull(PROXY_TEST_MS) { ProxyTester.test(pe) } }
+            }
             proxyJobs.forEach { j ->
                 val (id, r) = j.await()
-                checks = checks + (id to r)
+                checks = checks + (id to (r ?: ProxyTester.Result.Failed("no answer in ${PROXY_TEST_MS / 1000} s")))
             }
             exit = withContext(Dispatchers.IO) { exitJob.await() }
             exitDone = true
@@ -159,7 +166,14 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
             )
 
             val ublock by BundledExtensions.ublockStatus.collectAsState()
-            InfoLine("uBlock Origin", ublock)
+            // The raw engine status is a debugging string ("ok (built in)", "built-in failed:
+            // ..."); show it only when something is wrong, and a plain state otherwise.
+            val ublockLabel = when {
+                ublock.startsWith("ok") -> stringResource(R.string.np_ublock_on)
+                ublock.startsWith("installing") -> stringResource(R.string.np_info_loading)
+                else -> ublock
+            }
+            InfoLine("uBlock Origin", ublockLabel)
 
             if (p.note.isNotBlank()) {
                 Text(

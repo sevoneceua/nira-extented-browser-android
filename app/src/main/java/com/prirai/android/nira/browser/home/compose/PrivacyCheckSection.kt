@@ -1,11 +1,14 @@
 package com.prirai.android.nira.browser.home.compose
 
-import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
-import android.graphics.drawable.AnimatedImageDrawable
-import android.os.Build
-import android.widget.ImageView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,11 +23,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -33,61 +39,88 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.prirai.android.nira.R
 import com.prirai.android.nira.privacycheck.CheckState
 import com.prirai.android.nira.privacycheck.CheckStatus
 import com.prirai.android.nira.privacycheck.PrivacyCheck
 
-/** Small animated emoji shown while the check runs (animated from Android 9, a still image before). */
+/**
+ * The "check is running" indicator: one spinning arc drawn by Compose itself.
+ *
+ * A GIF used to be decoded here through `AnimatedImageDrawable`. That needed API 31 for the
+ * asset source and had to be started before the view was attached, so on most devices it showed
+ * a frozen first frame. A drawn arc animates everywhere and follows the theme colour.
+ */
 @Composable
-private fun CheckingEmoji(modifier: Modifier = Modifier) {
-    AndroidView(
-        modifier = modifier,
-        factory = { ctx ->
-            ImageView(ctx).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                        val drawable = ImageDecoder.decodeDrawable(ImageDecoder.createSource(ctx.assets, "animations/checking.gif"))
-                        setImageDrawable(drawable)
-                        (drawable as? AnimatedImageDrawable)?.apply {
-                            repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
-                            start()
-                        }
-                    } else {
-                        ctx.assets.open("animations/checking.gif").use { setImageBitmap(BitmapFactory.decodeStream(it)) }
-                    }
-                } catch (_: Throwable) {
-                    // purely decorative
-                }
-            }
-        },
+private fun CheckingIndicator(modifier: Modifier = Modifier) {
+    val spin = rememberInfiniteTransition(label = "checking")
+    val angle by spin.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        label = "angle",
     )
+    val sweep by spin.animateFloat(
+        initialValue = 55f,
+        targetValue = 290f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "sweep",
+    )
+    val color = MaterialTheme.colorScheme.primary
+    Canvas(modifier) {
+        val stroke = size.minDimension / 7.5f
+        val inset = stroke / 2f
+        drawArc(
+            color = color,
+            startAngle = angle,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - 2f * inset, size.height - 2f * inset),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+    }
 }
 
 /**
  * Extended privacy check under the profile card. It starts by itself when the start page opens
  * for the first time after the browser started. The details are a spoiler (collapsed by
- * default); the two buttons are always visible.
+ * default); the two buttons are always visible and always live: tapping one while a run is in
+ * flight restarts it, so a stalled run can never lock the section.
  */
 @Composable
 fun PrivacyCheckSection(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val state by PrivacyCheck.state.collectAsState()
     val stages by PrivacyCheck.stages.collectAsState()
     var expanded by rememberSaveable { mutableStateOf(false) }
+    var showDiag by rememberSaveable { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { PrivacyCheck.ensureStarted(context) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            kotlinx.coroutines.delay(2500)
+            copied = false
+        }
+    }
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // header: tap to open / close the details
@@ -103,24 +136,28 @@ fun PrivacyCheckSection(modifier: Modifier = Modifier) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (state == CheckState.Running) CheckingEmoji(Modifier.size(28.dp))
+            if (state == CheckState.Running) CheckingIndicator(Modifier.size(26.dp))
             Icon(
                 if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
             )
         }
 
-        // both buttons are always there
+        // both buttons are always live; during a run they restart it
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
-                onClick = { PrivacyCheck.start(context, foreground = false) },
-                enabled = state != CheckState.Running,
+                onClick = { PrivacyCheck.start(context, foreground = false, restart = true) },
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            ) { Text(stringResource(R.string.np_chk_refresh), fontSize = 13.sp, maxLines = 1) }
+            ) {
+                Text(
+                    stringResource(if (state == CheckState.Running) R.string.np_chk_restart else R.string.np_chk_refresh),
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                )
+            }
             OutlinedButton(
-                onClick = { PrivacyCheck.start(context, foreground = true) },
-                enabled = state != CheckState.Running,
+                onClick = { PrivacyCheck.start(context, foreground = true, restart = true) },
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
             ) { Text(stringResource(R.string.np_chk_full), fontSize = 13.sp, maxLines = 1) }
@@ -147,6 +184,49 @@ fun PrivacyCheckSection(modifier: Modifier = Modifier) {
                     stringResource(R.string.np_chk_summary, ok, warn, bad),
                     style = MaterialTheme.typography.labelMedium,
                     color = if (bad > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // diagnostics: the text we need when a run does not finish on some device somewhere
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { showDiag = !showDiag },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                stringResource(R.string.np_chk_diag),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                if (showDiag) stringResource(R.string.np_chk_hide) else stringResource(R.string.np_chk_show),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            IconButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(PrivacyCheck.diagnostics(context)))
+                    copied = true
+                },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    Icons.Default.ContentCopy,
+                    contentDescription = stringResource(R.string.np_chk_diag_copy),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+        AnimatedVisibility(visible = showDiag) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    if (copied) stringResource(R.string.np_chk_diag_copied) + "\n" + PrivacyCheck.diagnostics(context)
+                    else PrivacyCheck.diagnostics(context),
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(10.dp),
                 )
             }
         }

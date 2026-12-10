@@ -81,6 +81,7 @@
     <string name="np_clear_cookies_title">Очистить cookies?</string>
     <string name="np_clear_cookies_text">Все cookies профиля «%1$s» будут удалены, вы выйдете из аккаунтов на сайтах.</string>
     <string name="np_clear_cookies_done">Cookies удалены</string>
+    <string name="np_ublock_on">включён</string>
     <string name="np_chk_title">Расширенная проверка приватности</string>
     <string name="np_chk_refresh">Обновить</string>
     <string name="np_chk_running">Проверяю через этот профиль… (до минуты)</string>
@@ -104,6 +105,12 @@
     <string name="np_chk_bot">Автоматизация определена</string>
     <string name="np_chk_authenticity">Аутентичность отпечатка</string>
     <string name="np_chk_full">Полный отчёт</string>
+    <string name="np_chk_restart">Перезапустить</string>
+    <string name="np_chk_diag">Диагностика</string>
+    <string name="np_chk_show">показать</string>
+    <string name="np_chk_hide">скрыть</string>
+    <string name="np_chk_diag_copy">Скопировать диагностику</string>
+    <string name="np_chk_diag_copied">Скопировано — приложите этот текст к отчёту</string>
     <string name="np_ext_title">Расширения</string>
     <string name="np_ext_add">Добавить расширение</string>
     <string name="np_ext_add_hint">Ссылка на расширение на addons.mozilla.org или его имя из ссылки (например dark-reader). Оно ставится в профиль при его запуске, если отметить его в настройках профиля.</string>

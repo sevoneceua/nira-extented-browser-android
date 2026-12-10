@@ -1,5 +1,8 @@
 # Android Studio
 *.jks
+# ...except the shared debug key: it is a throwaway key, committed so
+# CI and local debug builds keep one signature and can update each other.
+!app/keystore/niraex-debug.jks
 .DS_Store
 /local.properties
 /.idea/workspace.xml
