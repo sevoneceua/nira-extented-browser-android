@@ -31,9 +31,11 @@ workflow uses it as the GitHub Release description and fails if it is missing.
   of "app not installed".
 
 ### Build
-- `Dev build` also produces a **beta APK**: release-signed (so it installs over the published app
-  and keeps profiles and proxies) but without R8, so traces are readable. It is skipped when the
-  repository has no signing secrets; the debug APK is always uploaded.
+- One kind of APK on the phone: `Dev build` now only verifies (unit tests + packaging) and no
+  longer uploads installable APKs. Everything meant to be tested comes from a GitHub Release, so
+  every version installs over the previous one and keeps profiles, proxies and settings.
+- The CI check also refuses a `VERSION` that already has a tag, and a debug signing key is now
+  committed (`app/keystore/niraex-debug.jks`) so local debug builds no longer collide.
 
 ## 0.6
 
