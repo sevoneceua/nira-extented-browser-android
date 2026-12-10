@@ -24,3 +24,6 @@ items move to the changelog when a version is published (see "Publishing rules" 
 - [ ] Sync between devices (Syncthing or a marker service) — to be designed last
 - [ ] Proxy hardening: authentication on the local gateway, Xray / SS2022 / VLESS upstream (placeholder exists)
 - [ ] Timezone: verify on devices that the engine really takes it (experimental in 0.3)
+
+## 0.8 и далее
+- [ ] LibreSpeed: кнопка-спойлер со списком серверов (servers.php) + замер в новой вкладке, локальный fallback ассетов

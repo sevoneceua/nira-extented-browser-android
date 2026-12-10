@@ -23,5 +23,5 @@ internal enum class UpdateChannel(val releasesApiUrl: String) {
      * `prerelease=true`, that release is intentionally invisible to
      * the auto-updater on this channel.
      */
-    STABLE("https://api.github.com/repos/prirai/nira-browser/releases/latest"),
+    STABLE("https://api.github.com/repos/sevoneceua/nira-extented-browser-android/releases/latest"),
 }

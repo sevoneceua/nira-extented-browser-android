@@ -34,6 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.prirai.android.nira.R
+import com.prirai.android.nira.privacycheck.CheckReport
 import com.prirai.android.nira.privacycheck.CheckState
 import com.prirai.android.nira.privacycheck.CheckStatus
 import com.prirai.android.nira.privacycheck.PrivacyCheck
@@ -185,6 +187,37 @@ fun PrivacyCheckSection(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.labelMedium,
                     color = if (bad > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // counts alone say nothing: name what exactly is a problem and what is fine
+                CheckReport.problemLines(st.rows).forEach { (severity, titles) ->
+                    Text(
+                        stringResource(
+                            if (severity == CheckStatus.BAD) R.string.np_chk_bad_label else R.string.np_chk_warn_label,
+                        ) + ": " + titles,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (severity == CheckStatus.BAD) MaterialTheme.colorScheme.error else Color(0xFFD98A00),
+                    )
+                }
+                val good = CheckReport.goodLine(st.rows)
+                if (good.isNotBlank()) {
+                    Text(
+                        stringResource(R.string.np_chk_good_label) + ": " + good,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(PrivacyCheck.report(context)))
+                        copied = true
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text(
+                        if (copied) stringResource(R.string.np_chk_diag_copied) else stringResource(R.string.np_chk_copy_result),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
 

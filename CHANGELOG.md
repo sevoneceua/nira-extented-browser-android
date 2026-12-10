@@ -3,6 +3,37 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.7
+
+### New
+- **Fast check of all profiles** on the profile list (the screen before any profile is opened):
+  for every profile it answers two questions - is there internet through its chain, and what is
+  the exit geo (IP, country, city, latency). Profiles are probed one after another, the line
+  appears as soon as its profile is done, and the whole table can be copied. No profile is opened,
+  no browser is started: the check runs in the ":profiles" process over plain sockets.
+- **Updates on the same screen**: installed version, "is there something newer" and a jump to the
+  releases page, so updating does not require opening a profile and going to settings.
+
+### Fixed
+- **In-app updates never worked on this fork**: the channel pointed at the upstream
+  `prirai/nira-browser` repository, and the tag parser only understood three-part tags (`v0.5.15`)
+  while this repository publishes `v0.61`, `v0.7`. Both are corrected, and the two-part scheme is
+  ordered the way `VERSION` arithmetic in app/build.gradle orders it.
+- **Switching ABI required an uninstall.** The ABI part of `versionCode` made armeabi-v7a (2000+)
+  stronger than arm64-v8a (1000+), so installing the 64-bit APK over a 32-bit one looked like a
+  downgrade and was refused - with an uninstall, which wipes the profiles. arm64 is now the highest
+  base, so a 64-bit build updates over a 32-bit install and keeps everything.
+- **The check diagnosis was unreadable**: "OK: 5 · problems: 1" named nothing. The section now
+  lists which items are problems and which warnings, names the clean ones, and has a
+  "copy result" button that puts the whole report (rows, values, notes) on the clipboard.
+- **A proxy profile was punished for using a proxy**: "Proxy / VPN detected" counted as a warning
+  even though the profile is routed through a proxy on purpose. It is now reported as expected
+  behavior when the profile has proxies.
+
+### Tests
+- `ReleaseProbeTest` for the version ordering (0.61 vs 0.7 vs 0.71) and `CheckReportTest` for the
+  text of the report.
+
 ## 0.61
 
 ### Fixed

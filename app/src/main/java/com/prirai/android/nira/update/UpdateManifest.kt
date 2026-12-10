@@ -135,6 +135,15 @@ internal data class UpdateManifest(
         fun parseVersionCodeFromTag(tag: String): Int? {
             val cleaned = tag.removePrefix("release/").removePrefix("v")
             val parts = cleaned.split('.')
+            // This fork releases two-part tags (v0.6, v0.61, v0.7) whose numbers are already
+            // "minor.patch" in disguise: 0.61 is the first fix of 0.6. Scaling by 100 keeps them
+            // ordered the same way as versionName arithmetic in app/build.gradle.
+            if (parts.size == 2) {
+                val major = parts[0].toIntOrNull() ?: return null
+                val minor = parts[1].toIntOrNull() ?: return null
+                if (major < 0 || minor < 0) return null
+                return major * 1_000_000 + minor * 1_000
+            }
             if (parts.size != 3) return null
             val major = parts[0].toIntOrNull() ?: return null
             val minor = parts[1].toIntOrNull() ?: return null

@@ -308,6 +308,22 @@ object PrivacyCheck {
         is CheckState.Failed -> "failed: $reason"
     }
 
+    /**
+     * The readable report of the finished check: the same lines the user sees, as text, with a
+     * short header. This is what the "copy result" button puts on the clipboard.
+     */
+    fun report(context: Context): String {
+        val rows = (_state.value as? CheckState.Done)?.rows ?: return diagnostics(context)
+        val app = context.applicationContext
+        val profile = ProfileRuntime.profile
+        val header = buildString {
+            appendLine("NiraEx ${BuildConfig.VERSION_NAME} · ${if (profile != null) "profile " + profile.name else "no profile"}")
+            append("exit ip ${ProfileRuntime.lastKnownExitIp ?: "-"} · checked at ")
+            appendLine(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(finishedAt)))
+        }
+        return CheckReport.text(header, rows)
+    }
+
     /** Port of the page checks (status colours and consistency rules). */
     internal fun summarize(context: Context, r: JSONObject): List<CheckRow> {
         val s = r.optJSONObject("summary") ?: JSONObject()
@@ -331,7 +347,16 @@ object PrivacyCheck {
                 if (same) "" else context.getString(R.string.np_chk_same_ip_note))
         }
         add(R.string.np_chk_isp, str(s, "ISP"), CheckStatus.INFO)
-        add(R.string.np_chk_proxy, str(s, "Proxy"), if (no.matches(str(s, "Proxy"))) CheckStatus.OK else CheckStatus.WARN)
+        // A profile that is *meant* to go through a proxy must not be scored down for the scan
+        // site noticing exactly that.
+        val proxyValue = str(s, "Proxy")
+        val proxyFlagged = !no.matches(proxyValue)
+        val viaProxy = runCatching { ProfileRuntime.profile?.proxies?.isNotEmpty() == true }.getOrDefault(false)
+        add(
+            R.string.np_chk_proxy, proxyValue,
+            if (proxyFlagged && !viaProxy) CheckStatus.WARN else CheckStatus.OK,
+            if (proxyFlagged && viaProxy) context.getString(R.string.np_chk_proxy_expected) else "",
+        )
         val webrtc = bare(str(ip, "WebRTC"))
         val webrtcOk = webrtc.isEmpty() || webrtc == str(s, "ip")
         add(R.string.np_chk_webrtc, str(ip, "WebRTC").ifBlank { "—" }, if (webrtcOk) CheckStatus.OK else CheckStatus.BAD,

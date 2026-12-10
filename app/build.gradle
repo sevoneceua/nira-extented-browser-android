@@ -95,8 +95,13 @@ android {
     }
 }
 
-def abiBaseMap = ["arm64-v8a"  : 1,
-                  "armeabi-v7a": 2
+// ABI is added on top of VERSION*100 so a build cannot be installed as a "downgrade" of another
+// ABI on the same device. arm64 must be the HIGHEST base: an arm64 phone happily runs the
+// armeabi-v7a APK, and with the old map (arm64 = 1, v7a = 2) switching to the 64-bit build looked
+// like a downgrade and Android refused it without an uninstall - which wiped the profiles.
+def abiBaseMap = ["arm64-v8a"  : 3,
+                  "armeabi-v7a": 2,
+                  "x86_64"     : 1
 ]
 
 androidComponents {

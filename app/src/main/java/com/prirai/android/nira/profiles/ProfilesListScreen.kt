@@ -75,6 +75,7 @@ internal fun ProfilesListScreen(
     onAdd: () -> Unit,
 ) {
     var noteDialog by remember { mutableStateOf<BrowserProfile?>(null) }
+    var results by remember { mutableStateOf<Map<String, ProfileNetResult>>(emptyMap()) }
     noteDialog?.let { p ->
         AlertDialog(
             onDismissRequest = { noteDialog = null },
@@ -127,8 +128,11 @@ internal fun ProfilesListScreen(
                     }
                 }
             }
+            item(key = "tools-card") {
+                ProfilesToolsCard(profiles) { results = it }
+            }
             items(profiles, key = { it.id }) { profile ->
-                ProfileRow(profile, onLaunch, onEdit) { noteDialog = it }
+                ProfileRow(profile, onLaunch, onEdit, results[profile.id]) { noteDialog = it }
             }
         }
     }
@@ -144,6 +148,7 @@ private fun ProfileRow(
     profile: BrowserProfile,
     onLaunch: (BrowserProfile) -> Unit,
     onEdit: (BrowserProfile) -> Unit,
+    check: ProfileNetResult? = null,
     onNoteClick: (BrowserProfile) -> Unit,
 ) {
     var proxiesOpen by rememberSaveable(profile.id) { mutableStateOf(false) }
@@ -206,7 +211,23 @@ private fun ProfileRow(
                     }
                 }
 
-                // line 3: description, up to 3 small lines; tap opens the full text
+                // line 3: the result of the last fast check of all profiles, if there was one
+                if (check != null) {
+                    Text(
+                        if (check.reachable) {
+                            "✓ " + listOf(check.exitIp, check.country, check.city)
+                                .filter { it.isNotBlank() }.joinToString(", ")
+                        } else {
+                            "✗ " + check.error.ifBlank { "?" }
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (check.reachable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                // line 4: description, up to 3 small lines; tap opens the full text
                 if (profile.note.isNotBlank()) {
                     Text(
                         text = profile.note,
