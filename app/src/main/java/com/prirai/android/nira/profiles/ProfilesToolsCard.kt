@@ -55,6 +55,11 @@ internal fun ProfilesToolsCard(
     var results by remember { mutableStateOf<Map<String, ProfileNetResult>>(emptyMap()) }
     var checkedAt by remember { mutableStateOf(0L) }
     var copied by remember { mutableStateOf(false) }
+    // resolved here: onClick lambdas are not composable context
+    val unreachableLabel = stringResource(R.string.np_tools_unreachable)
+    val report = {
+        ProfilesQuickCheck.render(profiles.sortedBy { it.name.lowercase() }, results, unreachableLabel)
+    }
 
     LaunchedEffect(Unit) { update = ReleaseProbe.check(context) }
     LaunchedEffect(copied) {
@@ -139,15 +144,7 @@ internal fun ProfilesToolsCard(
                 }
                 if (results.isNotEmpty()) {
                     TextButton(onClick = {
-                        clipboard.setText(
-                            AnnotatedString(
-                                ProfilesQuickCheck.render(
-                                    profiles.sortedBy { it.name.lowercase() },
-                                    results,
-                                    stringResource(R.string.np_tools_unreachable),
-                                ),
-                            ),
-                        )
+                        clipboard.setText(AnnotatedString(report()))
                         copied = true
                     }) {
                         Text(
