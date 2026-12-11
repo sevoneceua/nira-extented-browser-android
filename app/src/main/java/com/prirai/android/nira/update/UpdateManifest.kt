@@ -135,14 +135,17 @@ internal data class UpdateManifest(
         fun parseVersionCodeFromTag(tag: String): Int? {
             val cleaned = tag.removePrefix("release/").removePrefix("v")
             val parts = cleaned.split('.')
-            // This fork releases two-part tags (v0.6, v0.61, v0.7) whose numbers are already
-            // "minor.patch" in disguise: 0.61 is the first fix of 0.6. Scaling by 100 keeps them
-            // ordered the same way as versionName arithmetic in app/build.gradle.
+            // This fork publishes two-part tags (v0.6, v0.61, v0.7) where the tail is a decimal
+            // fraction of the minor: 0.61 is the first fix of 0.6 and must sort below 0.7. The
+            // number is therefore the version as a decimal times 100 - the same arithmetic that
+            // app/build.gradle uses for versionCode, and the only one that orders these tags.
             if (parts.size == 2) {
-                val major = parts[0].toIntOrNull() ?: return null
-                val minor = parts[1].toIntOrNull() ?: return null
-                if (major < 0 || minor < 0) return null
-                return major * 1_000_000 + minor * 1_000
+                val scaled = runCatching {
+                    java.math.BigDecimal(cleaned)
+                        .multiply(java.math.BigDecimal(100))
+                        .intValueExact()
+                }.getOrNull() ?: return null
+                return if (scaled < 0) null else scaled
             }
             if (parts.size != 3) return null
             val major = parts[0].toIntOrNull() ?: return null
@@ -150,7 +153,7 @@ internal data class UpdateManifest(
             val patch = parts[2].toIntOrNull() ?: return null
             if (major < 0 || minor < 0 || patch < 0) return null
             if (minor > 999 || patch > 999) return null
-            return major * 1_000_000 + minor * 1_000 + patch
+            return major * 10_000 + minor * 100 + patch
         }
     }
 }
