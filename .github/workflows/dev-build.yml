@@ -41,11 +41,17 @@ jobs:
       - name: Unit tests
         run: |
           set +e
-          ./gradlew testDebugUnitTest --stacktrace > build.log 2>&1
+          ./gradlew testDebugUnitTest --stacktrace --console=plain > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
-            msg=$(grep -E '^e: |^w: .*error|FAILED|What went wrong|Execution failed|Caused by' -A2 build.log | head -60 | sed 's/%/%25/g' | awk '{printf "%s%0A", $0}')
-            echo "::error title=Gradle failure::$msg"
+            # one annotation per compile error: GitHub drops multi-line ::error values
+            grep -E '^e: ' build.log | head -40 | while IFS= read -r line; do
+              printf '::error title=Kotlin compile error::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g; s/:/ /2' | tr -d '\r')"
+            done
+            grep -E 'FAILED|What went wrong|Execution failed|error:|> Task' build.log | tail -25 | while IFS= read -r line; do
+              printf '::error title=Gradle::%s\n' "$(printf '%s' "$line" | sed 's/%/%25/g')"
+            done
+            grep -cE '^e: ' build.log | xargs -I{} echo "compile errors: {}"
           fi
           exit $code
 
