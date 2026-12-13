@@ -5,9 +5,10 @@ package com.prirai.android.nira.browser.tabs.compose
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.forEachGesture
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Box
@@ -1005,29 +1006,22 @@ fun Modifier.draggableItem(
 
                 Modifier.pointerInput(id) {
                     // The row inside the item has its own clickable, and the list consumes vertical
-                    // drags, so the standard Main-pass detector can lose the gesture before it
-                    // starts. Watching the Initial pass means this node sees the pointer first;
-                    // nothing is consumed until the long press actually turns into a drag, so taps
-                    // and ordinary scrolling keep working.
-                    while (true) {
-                        val down = awaitPointerEvent(PointerEventPass.Initial).changes
-                            .firstOrNull { it.pressed && !it.previousPressed } ?: continue
-                        val bounds = itemBounds ?: continue
-
-                        val heldTooLongOrMoved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    // drags, so the long press has to be watched on the Initial pass - there this
+                    // node sees the pointer before either of them. Nothing is consumed until the
+                    // press really turns into a drag, so taps and normal scrolling keep working.
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val bounds = itemBounds
+                        val dragStarted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                             while (true) {
                                 val change = awaitPointerEvent(PointerEventPass.Initial).changes
                                     .firstOrNull { it.id == down.id } ?: break
                                 if (!change.pressed) break
                                 if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
                             }
-                            true
+                            false // the finger moved or lifted before the long press fired
                         }
-                        if (heldTooLongOrMoved == true) {
-                            // pointer lifted or moved away before the long press: not our gesture
-                            while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) { }
-                            continue
-                        }
+                        if (dragStarted != null || bounds == null) return@awaitEachGesture
 
                         coordinator.startDrag(itemType, bounds.topLeft + down.position, bounds, itemSize)
                         var previous = down.position
@@ -1046,7 +1040,6 @@ fun Modifier.draggableItem(
                                 break
                             }
                         }
-                        while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) { }
                     }
                 }
             } else {
