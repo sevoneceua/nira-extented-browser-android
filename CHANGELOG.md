@@ -3,6 +3,27 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.71
+
+### Fixed
+- **The profile page is the first tab in every profile, in every view.** A tab that was not in the
+  saved order used to be appended at the end, which is how the start page kept landing in the middle
+  of the list after a restart.
+- **The bundled extensions can finally talk to the app.** `runtime.connectNative` only works in
+  GeckoView when the manifest declares `geckoViewAddons`; `niraex-check` and `nira-bg-play` did not,
+  so the privacy-check port never connected and every result had to arrive through the tab title.
+  Both manifests now declare it, the app keeps the port, and the check reports which channel -
+  `port` or `title` - carried the result.
+- **Tab dragging.** Item positions are no longer frozen while the sheet scrolls, so the hover state
+  and the insertion line follow the rows that are really under the finger. The long press is watched
+  on the initial pointer pass, where the row's own click handler cannot eat the gesture, and a drop
+  that finds no target is written to logcat as `NiraExDrag` instead of doing nothing silently.
+- **Two timeouts instead of one.** The check now separates "the page said nothing" (45 s) from "the
+  page loaded but the result never arrived" (20 s); the watchdog stays as a 90 s cap and says so.
+
+### New
+- The profile list shows the running build at the bottom left, on the same line as the `+` button.
+
 ## 0.7
 
 ### New

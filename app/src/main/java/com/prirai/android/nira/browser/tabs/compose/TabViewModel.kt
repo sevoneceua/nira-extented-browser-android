@@ -253,7 +253,17 @@ class TabViewModel(
     }
 
     /**
-     * Get tabs in the correct order
+     * The profile page is the first tab of every profile, in every view. A tab that is missing
+     * from the saved order used to be appended at the end, which is how the start page landed in
+     * the middle of the list after a restart.
+     */
+    private fun pinStartPage(tabs: List<TabSessionState>): List<TabSessionState> {
+        val start = tabs.indexOfFirst { it.content.url == com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.START_URL }
+        return if (start <= 0) tabs else listOf(tabs[start]) + tabs.filterIndexed { i, _ -> i != start }
+    }
+
+    /**
+     * Get tabs in the correct order.
      */
     private suspend fun getOrderedTabs(
         tabs: List<TabSessionState>,
@@ -266,7 +276,7 @@ class TabViewModel(
         if (order == null || order.primaryOrder.isEmpty()) {
             // No saved order, initialize from current state
             orderManager.initializeFromCurrentState(profileId, tabs.map { it.id }, groups)
-            return tabs
+            return pinStartPage(tabs)
         }
 
         // Build ordered list
@@ -304,7 +314,7 @@ class TabViewModel(
             }
         }
 
-        return orderedTabs
+        return pinStartPage(orderedTabs)
     }
 
     /**
@@ -470,7 +480,7 @@ class TabViewModel(
             if (fromIndex in currentTabs.indices && toIndex in currentTabs.indices) {
                 val item = currentTabs.removeAt(fromIndex)
                 currentTabs.add(toIndex, item)
-                _tabs.value = currentTabs
+                _tabs.value = pinStartPage(currentTabs)
 
                 // Save new order
                 _currentProfileId.value?.let { saveCurrentOrder(it) }

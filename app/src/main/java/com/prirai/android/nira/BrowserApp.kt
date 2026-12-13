@@ -474,6 +474,10 @@ class BrowserApp : Application(), coil.ImageLoaderFactory {
                 mozilla.components.browser.state.action.TabListAction.MoveTabsAction(listOf(home.id), normal.first().id, false),
             )
         }
+        // The sheet pins the start page for the UI; this is the store side. Logged because the
+        // position an engine tab ends up in depends on the reducer, not on us.
+        val index = store.state.tabs.filter { !it.content.private }.indexOfFirst { it.content.url == "about:homepage" }
+        android.util.Log.i("NiraExStartPage", "home tab index after pin: $index (of ${store.state.tabs.count { !it.content.private }})")
     }
 
     override fun onTrimMemory(level: Int) {

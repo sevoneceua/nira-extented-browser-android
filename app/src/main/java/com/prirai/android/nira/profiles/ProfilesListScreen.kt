@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.prirai.android.nira.BuildConfig
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -110,8 +112,9 @@ internal fun ProfilesListScreen(
             }
         },
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding),
+        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
         ) {
             if (runningName != null) {
@@ -134,6 +137,15 @@ internal fun ProfilesListScreen(
             items(profiles, key = { it.id }) { profile ->
                 ProfileRow(profile, onLaunch, onEdit, results[profile.id]) { noteDialog = it }
             }
+            }
+            // Which build is running, visible before any profile is opened: the release the
+            // updater offers and the one on the phone must be comparable by eye too.
+            Text(
+                "NiraEx ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 36.dp),
+            )
         }
     }
 }

@@ -10,7 +10,8 @@
     }
   },
   "permissions": [
-    "nativeMessaging"
+    "nativeMessaging",
+    "geckoViewAddons"
   ],
   "background": {
     "scripts": ["background.js"],

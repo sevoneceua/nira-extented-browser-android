@@ -5,7 +5,8 @@ package com.prirai.android.nira.browser.tabs.compose
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.input.pointer.PointerEventPass
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.forEachGesture
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -43,7 +44,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import android.os.Build
 import android.os.VibrationEffect
@@ -202,14 +202,14 @@ class DragCoordinator(
     }
 
     /**
-     * Update item position tracking (skip during drag and scroll to prevent interference)
+     * Update item position tracking. Only the dragged item is excluded: freezing every update
+     * during scroll left the geometry of a list that had already moved, so the hover state and the
+     * insertion line pointed at the wrong rows after any scroll.
      */
     fun updateItemPosition(itemId: String, position: Offset, size: IntSize) {
-        // Skip updates during drag or scroll to prevent layout interference
-        if (!_dragState.value.isDragging && !isScrolling) {
-            itemPositions[itemId] = position
-            itemSizes[itemId] = size
-        }
+        if (itemId == getDraggedItemId(_dragState.value.draggedItem)) return
+        itemPositions[itemId] = position
+        itemSizes[itemId] = size
     }
 
     /**
@@ -411,6 +411,13 @@ class DragCoordinator(
         val current = _dragState.value
         val draggedItem = current.draggedItem
         val target = current.currentDropTarget
+        if (draggedItem != null && target == null) {
+            android.util.Log.w(
+                "NiraExDrag",
+                "drop skipped: no target under the pointer (item=$draggedItem, scrolling=$isScrolling, " +
+                    "targets=${dropTargets.size})",
+            )
+        }
         if (draggedItem != null && target != null) {
             // Haptic feedback on successful drop
             performHapticFeedback()
@@ -997,28 +1004,50 @@ fun Modifier.draggableItem(
                 }
 
                 Modifier.pointerInput(id) {
-                    // Standard long-press drag detection
-                    detectDragGesturesAfterLongPress(
-                        onDragStart = { offset ->
-                            itemBounds?.let { bounds ->
-                                val absolutePosition = bounds.topLeft + offset
-                                coordinator.startDrag(itemType, absolutePosition, bounds, itemSize)
+                    // The row inside the item has its own clickable, and the list consumes vertical
+                    // drags, so the standard Main-pass detector can lose the gesture before it
+                    // starts. Watching the Initial pass means this node sees the pointer first;
+                    // nothing is consumed until the long press actually turns into a drag, so taps
+                    // and ordinary scrolling keep working.
+                    while (true) {
+                        val down = awaitPointerEvent(PointerEventPass.Initial).changes
+                            .firstOrNull { it.pressed && !it.previousPressed } ?: continue
+                        val bounds = itemBounds ?: continue
+
+                        val heldTooLongOrMoved = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                            while (true) {
+                                val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                                    .firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
                             }
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            itemBounds?.let { bounds ->
-                                val absolutePointer = bounds.topLeft + change.position
-                                coordinator.updateDrag(dragAmount, absolutePointer)
-                            }
-                        },
-                        onDragEnd = {
-                            coordinator.endDrag()
-                        },
-                        onDragCancel = {
-                            coordinator.cancelDrag()
+                            true
                         }
-                    )
+                        if (heldTooLongOrMoved == true) {
+                            // pointer lifted or moved away before the long press: not our gesture
+                            while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) { }
+                            continue
+                        }
+
+                        coordinator.startDrag(itemType, bounds.topLeft + down.position, bounds, itemSize)
+                        var previous = down.position
+                        while (true) {
+                            val change = awaitPointerEvent(PointerEventPass.Initial).changes
+                                .firstOrNull { it.id == down.id } ?: break
+                            coordinator.updateDrag(change.position - previous, bounds.topLeft + change.position)
+                            previous = change.position
+                            change.consume()
+                            if (change.isCancelled) {
+                                coordinator.cancelDrag()
+                                break
+                            }
+                            if (!change.pressed) {
+                                coordinator.endDrag()
+                                break
+                            }
+                        }
+                        while (awaitPointerEvent(PointerEventPass.Final).changes.any { it.pressed }) { }
+                    }
                 }
             } else {
                 Modifier

@@ -38,8 +38,10 @@ data class CheckStages(
     val script: String = "-",
     val page: String = "-",
     val data: Boolean = false,
+    val channel: String = "-",
 ) {
-    fun describe() = "extension ${if (extension) "ok" else "NO"} · page $page · script $script · data ${if (data) "ok" else "NO"}"
+    fun describe() =
+        "extension ${if (extension) "ok" else "NO"} · page $page · script $script · data ${if (data) "ok" else "NO"} · via $channel"
 }
 
 /**
@@ -60,8 +62,15 @@ object PrivacyCheck {
     const val EXTENSION_URL = "resource://android/assets/extensions/niraex-check/"
     const val SCAN_URL = "https://www.browserscan.net/"
 
-    /** Hard cap of one run. The buttons are usable again as soon as it fires. */
-    private const val WATCHDOG_MS = 60_000L
+    /**
+     * Two budgets instead of one, so a failure says which half of the chain is broken:
+     * [CONTENT_BUDGET_MS] covers "the page loads and the content script says something",
+     * [RESULT_BUDGET_MS] covers "the finished result reaches the app" once the script is alive.
+     * [WATCHDOG_MS] stays the hard cap that always releases the buttons.
+     */
+    private const val CONTENT_BUDGET_MS = 45_000L
+    private const val RESULT_BUDGET_MS = 20_000L
+    private const val WATCHDOG_MS = 90_000L
     private const val POLL_MS = 1_000L
 
     /** The page tab has to disappear twice in a row before we call it closed (store lag). */
@@ -76,6 +85,8 @@ object PrivacyCheck {
     @Volatile private var autoStarted = false
     @Volatile private var generation = 0
     @Volatile private var startedAt = 0L
+    @Volatile private var contentSeenAt = 0L
+    @Volatile private var scanPort: Port? = null
     @Volatile private var finishedAt = 0L
 
     private var appContext: Context? = null
@@ -93,9 +104,15 @@ object PrivacyCheck {
         _stages.update { it.copy(extension = true) }
         val handler = object : MessageHandler {
             override fun onPortConnected(port: Port) {
+                // keep a reference: without it the port of a background script can be collected
+                scanPort = port
+                contentSeenAt = System.currentTimeMillis()
+                _stages.update { it.copy(channel = "port") }
+                Log.i(TAG, "extension port connected")
             }
 
             override fun onPortDisconnected(port: Port) {
+                if (scanPort === port) scanPort = null
             }
 
             override fun onPortMessage(message: Any, port: Port) {
@@ -106,6 +123,8 @@ object PrivacyCheck {
                 }
                 if (json.optString("type") != "niraex.check.result") return
                 val result = json.optJSONObject("result") ?: return
+                contentSeenAt = System.currentTimeMillis()
+                _stages.update { it.copy(channel = "port") }
                 val gen = generation
                 main.post { finish(gen, result) }
             }
@@ -139,6 +158,7 @@ object PrivacyCheck {
         appContext = context.applicationContext
         val gen = ++generation
         startedAt = System.currentTimeMillis()
+        contentSeenAt = 0L
         finishedAt = 0L
         missingTabs = 0
         closeTabAfter = !foreground
@@ -195,6 +215,19 @@ object PrivacyCheck {
                 } else {
                     missingTabs = 0
                 }
+                if (tab != null && !tab.content.loading) {
+                    contentSeenAt = if (contentSeenAt == 0L) System.currentTimeMillis() else contentSeenAt
+                }
+                val now = System.currentTimeMillis()
+                if (contentSeenAt == 0L) {
+                    if (now - startedAt > CONTENT_BUDGET_MS) {
+                        fail(gen, "no data from the page within ${CONTENT_BUDGET_MS / 1000}s · ${_stages.value.describe()}")
+                        return
+                    }
+                } else if (now - contentSeenAt > RESULT_BUDGET_MS) {
+                    fail(gen, "result not delivered within ${RESULT_BUDGET_MS / 1000}s of the page loading · ${_stages.value.describe()}")
+                    return
+                }
                 // the content script reports through the tab title (see content.js)
                 val title = tab?.content?.title.orEmpty()
                 if (title.isNotEmpty()) lastTitleSummary = title.take(90)
@@ -203,6 +236,8 @@ object PrivacyCheck {
                         val json = CheckChannel.resultJson(title)
                         val parsed = json?.let { runCatching { JSONObject(it) }.getOrNull() }
                         if (parsed != null) {
+                            contentSeenAt = System.currentTimeMillis()
+                            _stages.update { it.copy(channel = "title") }
                             finish(gen, parsed)
                             return
                         }
@@ -210,7 +245,10 @@ object PrivacyCheck {
                         _stages.update { it.copy(script = "result unreadable (${json?.length ?: 0} chars)") }
                     }
 
-                    CheckChannel.Kind.PROGRESS -> _stages.update { it.copy(script = CheckChannel.progressOf(title)) }
+                    CheckChannel.Kind.PROGRESS -> {
+                        contentSeenAt = System.currentTimeMillis()
+                        _stages.update { it.copy(script = CheckChannel.progressOf(title), channel = "title") }
+                    }
 
                     CheckChannel.Kind.NONE -> Unit
                 }
@@ -225,7 +263,7 @@ object PrivacyCheck {
         timeout?.let { main.removeCallbacks(it) }
         val r = Runnable {
             if (gen != generation) return@Runnable
-            fail(gen, "timeout after ${WATCHDOG_MS / 1000}s · ${_stages.value.describe()}")
+            fail(gen, "watchdog: still running after ${WATCHDOG_MS / 1000}s · ${_stages.value.describe()}")
         }
         timeout = r
         main.postDelayed(r, WATCHDOG_MS)
