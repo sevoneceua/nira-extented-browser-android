@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -92,6 +93,8 @@ class Material3BrowserMenu(
             val iconRes: Int,
             val enabled: Boolean = true,
             val visible: Boolean = true,
+            /** Long labels (the current profile name) may use a second line instead of "…". */
+            val wrapTitle: Boolean = false,
             val onClick: () -> Unit
         ) : MenuItem()
 
@@ -339,7 +342,10 @@ private fun MenuActionRow(item: MenuItem.Action, onDismiss: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(ACTION_ROW_HEIGHT)
+            .then(
+                if (item.wrapTitle) Modifier.heightIn(min = ACTION_ROW_HEIGHT)
+                else Modifier.height(ACTION_ROW_HEIGHT),
+            )
             .alpha(if (item.enabled) 1f else DISABLED_ALPHA)
             .then(
                 if (item.enabled) {
@@ -363,7 +369,7 @@ private fun MenuActionRow(item: MenuItem.Action, onDismiss: () -> Unit) {
         Text(
             text = item.title,
             style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
+            maxLines = if (item.wrapTitle) 2 else 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -675,7 +681,10 @@ private fun MenuIconRow(row: MenuItem.IconRow, onDismiss: () -> Unit) {
 private fun List<MenuItem>.menuHeightDp(): Dp =
     MENU_TOP_PADDING + fold(0.dp) { acc, item ->
         acc + when (item) {
-            is MenuItem.Action, is MenuItem.Toggle -> ACTION_ROW_HEIGHT
+            is MenuItem.Toggle -> ACTION_ROW_HEIGHT
+            // two lines of bodyMedium, counted only when the label is long enough to wrap
+            is MenuItem.Action ->
+                ACTION_ROW_HEIGHT + if (item.wrapTitle && item.title.length > WRAPPED_ACTION_CHARS) WRAPPED_ACTION_EXTRA else 0.dp
             is MenuItem.ToolbarRow -> TOOLBAR_ROW_HEIGHT
             is MenuItem.PillRow -> PILL_ROW_VERTICAL_PADDING * 2 + PILL_CHIP_HEIGHT
             is MenuItem.GridRow -> {
@@ -694,6 +703,8 @@ private const val DISABLED_ALPHA = 0.5f
 
 private val MENU_TOP_PADDING = 8.dp
 private val ACTION_ROW_HEIGHT = 48.dp
+private val WRAPPED_ACTION_EXTRA = 24.dp
+private const val WRAPPED_ACTION_CHARS = 26
 private val TOOLBAR_ROW_HEIGHT = 56.dp
 private val TOOLBAR_BUTTON_HEIGHT = 48.dp
 private val PILL_ROW_VERTICAL_PADDING = 4.dp

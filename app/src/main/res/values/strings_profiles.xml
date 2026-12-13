@@ -96,6 +96,10 @@
     <string name="np_tools_never">Not checked yet</string>
     <string name="np_tools_unreachable">unreachable</string>
     <string name="np_tools_checked_at">Checked %1$s</string>
+    <string name="np_tools_collapse">Collapse results</string>
+    <string name="np_tools_expand">Show results</string>
+    <string name="np_tools_stale">older than a day</string>
+    <string name="np_menu_profiles_with">Profiles — (%1$s)</string>
     <string name="np_chk_copy_result">Copy result</string>
     <string name="np_chk_bad_label">Problems</string>
     <string name="np_chk_warn_label">Warnings</string>

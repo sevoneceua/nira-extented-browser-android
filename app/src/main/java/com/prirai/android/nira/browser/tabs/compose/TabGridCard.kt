@@ -26,6 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -100,6 +105,33 @@ fun TabGridCard(
                     .thumbnailGradientOverlay()
             )
 
+            // The card the user is looking at right now: an amber title plate and a thin dashed
+            // frame in two colours, so "current" reads at a glance in a wall of similar pictures.
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(3.dp)
+                        .drawBehind {
+                            val radius = CornerRadius(13.dp.toPx(), 13.dp.toPx())
+                            val dash = 6.dp.toPx()
+                            val intervals = floatArrayOf(dash, dash)
+                            drawRoundRect(
+                                color = CurrentTabBlue,
+                                cornerRadius = radius,
+                                style = Stroke(width = 1.5.dp.toPx()),
+                                pathEffect = PathEffect.dashPathEffect(intervals, 0f),
+                            )
+                            drawRoundRect(
+                                color = CurrentTabRed,
+                                cornerRadius = radius,
+                                style = Stroke(width = 1.5.dp.toPx()),
+                                pathEffect = PathEffect.dashPathEffect(intervals, dash),
+                            )
+                        },
+                )
+            }
+
             // Close button — small, semi-transparent, top-right corner
             Box(
                 modifier = Modifier
@@ -140,7 +172,11 @@ fun TabGridCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                    color = if (isSelected) {
+                        lerp(MaterialTheme.colorScheme.surface, CurrentTabAmber, 0.30f).copy(alpha = 0.95f)
+                    } else {
+                        MaterialTheme.colorScheme.surface.copy(alpha = 0.9f)
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -172,3 +208,7 @@ fun TabGridCard(
         }
     }
 }
+
+private val CurrentTabBlue = Color(0xFF1E88E5)
+private val CurrentTabRed = Color(0xFFE53935)
+private val CurrentTabAmber = Color(0xFFFFC107)

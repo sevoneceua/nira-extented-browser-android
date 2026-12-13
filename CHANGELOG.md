@@ -3,6 +3,21 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.72
+
+### Changed
+- **The check panel folds away.** An arrow in its header collapses the result list, and it stays
+  collapsed - after leaving the screen and after a restart - until the next finished check, which is
+  the only thing that unfolds it again.
+- **The last check survives navigation.** Results and their timestamp are stored on disk, so opening
+  a profile and coming back no longer loses them. The line says when it was measured, and turns red
+  once the numbers are older than a day.
+- **The update block moved** to the bottom of the profile list, on a pale amber background.
+- **The menu names the profile it belongs to**: "Profiles — (name)". A long name wraps to a second
+  line and is cut with an ellipsis only when two lines are not enough.
+- **The current tab is marked in the thumbnails view**: an amber title plate and a thin blue/red
+  dashed frame around the picture.
+
 ## 0.71
 
 ### Fixed

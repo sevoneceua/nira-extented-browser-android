@@ -132,10 +132,13 @@ internal fun ProfilesListScreen(
                 }
             }
             item(key = "tools-card") {
-                ProfilesToolsCard(profiles) { results = it }
+                ProfilesCheckCard(profiles) { results = it }
             }
             items(profiles, key = { it.id }) { profile ->
                 ProfileRow(profile, onLaunch, onEdit, results[profile.id]) { noteDialog = it }
+            }
+            item(key = "updates-card") {
+                ProfilesUpdatesCard()
             }
             }
             // Which build is running, visible before any profile is opened: the release the

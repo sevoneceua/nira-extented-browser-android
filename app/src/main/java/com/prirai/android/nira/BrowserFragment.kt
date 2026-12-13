@@ -983,12 +983,20 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
 
         menuItems.add(com.prirai.android.nira.components.menu.Material3BrowserMenu.MenuItem.Divider)
 
-        // One "Profiles" entry; it opens a list: to profiles, note, clear cookies / cache, close profile
+        // One "Profiles" entry; it opens a list: to profiles, note, clear cookies / cache, close
+        // profile. The running profile belongs in the label: with several profiles on the phone,
+        // "Profiles" alone does not say which one this menu is about.
+        val runningProfile = com.prirai.android.nira.browser.profile.ProfileRuntime.profile?.name.orEmpty()
         menuItems.add(
             com.prirai.android.nira.components.menu.Material3BrowserMenu.MenuItem.Action(
                 id = "profiles",
-                title = getString(R.string.np_menu_profiles),
+                title = if (runningProfile.isBlank()) {
+                    getString(R.string.np_menu_profiles)
+                } else {
+                    getString(R.string.np_menu_profiles_with, runningProfile)
+                },
                 iconRes = R.drawable.ic_profile,
+                wrapTitle = true,
                 onClick = {
                     com.prirai.android.nira.profiles.ProfileMenu.show(requireContext())
                 }
