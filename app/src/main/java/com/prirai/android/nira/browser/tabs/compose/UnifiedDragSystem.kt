@@ -1031,11 +1031,9 @@ fun Modifier.draggableItem(
                             coordinator.updateDrag(change.position - previous, bounds.topLeft + change.position)
                             previous = change.position
                             change.consume()
-                            if (change.isCancelled) {
-                                coordinator.cancelDrag()
-                                break
-                            }
                             if (!change.pressed) {
+                                // A release and a cancellation both land here. Ending the drag is
+                                // right either way: the pointer is over the target it last hovered.
                                 coordinator.endDrag()
                                 break
                             }
