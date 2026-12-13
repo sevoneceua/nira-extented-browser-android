@@ -31,6 +31,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import android.graphics.Paint
+import android.graphics.RectF
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -108,28 +113,7 @@ fun TabGridCard(
             // The card the user is looking at right now: an amber title plate and a thin dashed
             // frame in two colours, so "current" reads at a glance in a wall of similar pictures.
             if (isSelected) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(3.dp)
-                        .drawBehind {
-                            val radius = CornerRadius(13.dp.toPx(), 13.dp.toPx())
-                            val dash = 6.dp.toPx()
-                            val intervals = floatArrayOf(dash, dash)
-                            drawRoundRect(
-                                color = CurrentTabBlue,
-                                cornerRadius = radius,
-                                style = Stroke(width = 1.5.dp.toPx()),
-                                pathEffect = PathEffect.dashPathEffect(intervals, 0f),
-                            )
-                            drawRoundRect(
-                                color = CurrentTabRed,
-                                cornerRadius = radius,
-                                style = Stroke(width = 1.5.dp.toPx()),
-                                pathEffect = PathEffect.dashPathEffect(intervals, dash),
-                            )
-                        },
-                )
+                CurrentTabFrame(Modifier.fillMaxSize())
             }
 
             // Close button — small, semi-transparent, top-right corner
@@ -207,6 +191,35 @@ fun TabGridCard(
             }
         }
     }
+}
+
+/** A rounded 1.5 dp dash: blue dashes, then red ones shifted by half a period. */
+@Composable
+private fun CurrentTabFrame(modifier: Modifier) {
+    val density = LocalDensity.current
+    val stroke = with(density) { 1.5.dp.toPx() }
+    val dash = with(density) { 6.dp.toPx() }
+    val radius = with(density) { 13.dp.toPx() }
+    val paints = remember(stroke, dash) {
+        listOf(
+            dashedFramePaint(CurrentTabBlue.toArgb(), stroke, dash, 0f),
+            dashedFramePaint(CurrentTabRed.toArgb(), stroke, dash, dash),
+        )
+    }
+    Box(modifier.padding(3.dp).drawBehind {
+        val rect = RectF(0f, 0f, size.width, size.height)
+        drawIntoCanvas { canvas ->
+            paints.forEach { canvas.nativeCanvas.drawRoundRect(rect, radius, radius, it) }
+        }
+    })
+}
+
+private fun dashedFramePaint(argb: Int, stroke: Float, dash: Float, phase: Float) = Paint().apply {
+    style = Paint.Style.STROKE
+    strokeWidth = stroke
+    isAntiAlias = true
+    color = argb
+    pathEffect = android.graphics.DashPathEffect(floatArrayOf(dash, dash), phase)
 }
 
 private val CurrentTabBlue = Color(0xFF1E88E5)

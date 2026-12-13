@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -108,7 +108,7 @@ internal fun ProfilesCheckCard(
                             if (collapsed) {
                                 Icons.AutoMirrored.Filled.KeyboardArrowRight
                             } else {
-                                Icons.AutoMirrored.Filled.KeyboardArrowDown
+                                Icons.Filled.KeyboardArrowDown
                             },
                             contentDescription = stringResource(
                                 if (collapsed) R.string.np_tools_expand else R.string.np_tools_collapse,
