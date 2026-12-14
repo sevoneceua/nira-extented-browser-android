@@ -3,6 +3,27 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.73
+
+### Fixed
+- **A dragged tab now lands where the finger says.** The pointer was converted to screen
+  coordinates with the geometry captured when the drag started, so once the list scrolled under the
+  finger the release hit nothing and the tab snapped back. The live coordinates of the row are used
+  now, and a release that lands in the gap between two cards falls back to the nearest one instead
+  of silently doing nothing.
+- **The profile page is first in the saved order, not only in the flat list.** The sheets render the
+  saved order, which is why pinning the list kept letting the page drift into the middle. The order
+  is pinned on every write, and an order saved by an older build is pinned on load as well.
+- **A group with more tabs than fit in a line** no longer runs off the edge of the screen: the cards
+  wrap into rows of three, all of them visible.
+
+### New
+- The tab menu has "Add to group" / "Move to another group" with a list of the groups of this
+  profile, so membership changes one tab at a time instead of only "ungroup the whole group".
+- In the thumbnails view a tab inside a group answers as a group member when another tab is dropped
+  on it; before that, such a drop created a new group instead of joining the existing one.
+- The dashed frame of the current tab swaps its blue and red every second.
+
 ## 0.72
 
 ### Changed

@@ -186,7 +186,7 @@ class TabViewModel(
             }
 
             // Update all state atomically to prevent flickering
-            _tabs.value = orderedTabs
+            _tabs.value = pinStartPage(orderedTabs)
             _groups.value = groupsList
             _expandedGroups.value = expandedGroupIds
             _selectedTabId.value = selectedTabId
@@ -263,6 +263,30 @@ class TabViewModel(
     }
 
     /**
+     * The saved order is what the tab sheets actually render, so pinning the flat list above is
+     * not enough: the start page has to be the first item of [UnifiedTabOrder.primaryOrder] as
+     * well, and it has to stand outside every group. Applied on every write, so an order saved by
+     * an older build (where the page could be dragged into a group) fixes itself on the next
+     * change instead of staying wrong forever.
+     */
+    private fun pinStartPageInOrder(order: UnifiedTabOrder): UnifiedTabOrder {
+        val id = _tabs.value.firstOrNull {
+            it.content.url == com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.START_URL
+        }?.id ?: return order
+        val head = order.primaryOrder.firstOrNull()
+        if (head is UnifiedTabOrder.OrderItem.SingleTab && head.tabId == id) return order
+        val rest = order.primaryOrder.filterNot {
+            it is UnifiedTabOrder.OrderItem.SingleTab && it.tabId == id
+        }
+        return order.copy(primaryOrder = listOf(UnifiedTabOrder.OrderItem.SingleTab(id)) + rest)
+    }
+
+    /** True for the profile page: it is the one tab that must never end up inside a group. */
+    private fun isStartPage(tabId: String): Boolean =
+        _tabs.value.firstOrNull { it.id == tabId }?.content.url ==
+            com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.START_URL
+
+    /**
      * Get tabs in the correct order.
      */
     private suspend fun getOrderedTabs(
@@ -272,7 +296,7 @@ class TabViewModel(
     ): List<TabSessionState> {
         orderManager.loadOrder(profileId)
 
-        val order = orderManager.currentOrder.value
+        val order = orderManager.currentOrder.value?.let { pinStartPageInOrder(it) }
         if (order == null || order.primaryOrder.isEmpty()) {
             // No saved order, initialize from current state
             orderManager.initializeFromCurrentState(profileId, tabs.map { it.id }, groups)
@@ -562,9 +586,11 @@ class TabViewModel(
             }
 
             orderManager.saveOrder(
-                currentOrder.copy(
-                    primaryOrder = updatedItems,
-                    lastModified = System.currentTimeMillis()
+                pinStartPageInOrder(
+                    currentOrder.copy(
+                        primaryOrder = updatedItems,
+                        lastModified = System.currentTimeMillis()
+                    )
                 )
             )
         } else {
@@ -599,7 +625,7 @@ class TabViewModel(
                 lastModified = System.currentTimeMillis()
             )
 
-            orderManager.saveOrder(order)
+            orderManager.saveOrder(pinStartPageInOrder(order))
         }
     }
 
@@ -623,10 +649,16 @@ class TabViewModel(
      * Create a new group with tabs
      */
     fun createGroup(tabIds: List<String>, name: String? = null, contextId: String? = null) {
+        // a group of tabs, not a group of tabs plus the page that opens them
+        val groupable = tabIds.filterNot { isStartPage(it) }
+        if (groupable.size < 2) {
+            android.util.Log.d("TabViewModel", "group skipped: the profile page stays outside groups")
+            return
+        }
         viewModelScope.launch {
             _currentProfileId.value?.let { profileId ->
                 groupManager.createGroup(
-                    tabIds = tabIds,
+                    tabIds = groupable,
                     name = name,
                     profileId = profileId,
                     contextId = contextId
@@ -643,6 +675,10 @@ class TabViewModel(
      * Add tab to existing group
      */
     fun addTabToGroup(tabId: String, groupId: String) {
+        if (isStartPage(tabId)) {
+            android.util.Log.d("TabViewModel", "the profile page is not moved into a group")
+            return
+        }
         viewModelScope.launch {
             _currentProfileId.value?.let { profileId ->
                 groupManager.addTabToGroup(tabId, groupId)

@@ -252,7 +252,10 @@ fun TabSheetGridView(
                                     id = item.tab.id,
                                     type = DropTargetType.TAB,
                                     coordinator = coordinator,
-                                    metadata = mapOf("tabId" to item.tab.id)
+                                    metadata = mapOf(
+                                        "tabId" to item.tab.id,
+                                        "groupId" to item.groupId,
+                                    )
                                 )
                                 .groupedTabFeedback(
                                     tabId = item.tab.id,
@@ -361,6 +364,7 @@ fun TabSheetGridView(
 /**
  * Row of tabs within a group (full width in grid)
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun GroupTabsRow(
     groupId: String,
@@ -392,16 +396,15 @@ fun GroupTabsRow(
         shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
-        // Scrollable horizontal row with fixed-size tabs at 80% scale
-        LazyRow(
-            modifier = Modifier.fillMaxWidth(),
+        // Wrapped instead of scrolled sideways: a group with more tabs than fit in one line has
+        // to show all of them, which is the whole reason the tabs are in a group.
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.Start,
-            contentPadding = PaddingValues(0.dp)
+            verticalArrangement = Arrangement.Top,
+            maxItemsInEachRow = 3,
         ) {
-            items(
-                items = tabs,
-                key = { it.id }
-            ) { tab ->
+            tabs.forEach { tab ->
                 // Fixed width box at 80% scale for consistent sizing
                 Box(
                     modifier = Modifier
@@ -418,7 +421,10 @@ fun GroupTabsRow(
                                         id = tab.id,
                                         type = DropTargetType.TAB,
                                         coordinator = coordinator,
-                                        metadata = mapOf("tabId" to tab.id)
+                                        metadata = mapOf(
+                                            "tabId" to tab.id,
+                                            "groupId" to groupId,
+                                        )
                                     )
                                     .then(
                                         if (hoverState != null && coordinator != null) {

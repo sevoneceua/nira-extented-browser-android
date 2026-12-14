@@ -420,6 +420,10 @@ class DragCoordinator(
             )
         }
         if (draggedItem != null && target != null) {
+            android.util.Log.d(
+                "NiraExDrag",
+                "drop $draggedItem on ${target.id} (${target.type} ${target.dropZone})",
+            )
             // Haptic feedback on successful drop
             performHapticFeedback()
 
@@ -507,7 +511,7 @@ class DragCoordinator(
                 DropTargetType.GROUP_BODY -> 4
                 DropTargetType.EMPTY_SPACE -> 1
             }
-        } ?: return null
+        } ?: return nearestTarget(position, excludeId)
 
         // For TAB and GROUP_HEADER targets, calculate drop zone based on position within bounds
         if (bestTarget.type == DropTargetType.TAB || bestTarget.type == DropTargetType.GROUP_HEADER) {
@@ -520,6 +524,34 @@ class DragCoordinator(
         }
 
         return bestTarget
+    }
+
+    /**
+     * Nothing is under the point: the release landed in the gap between two cards, over padding,
+     * or over a row that had moved since the last geometry update. The nearest reorderable target
+     * is then used, because a drag that clearly hovered a row and dropped in its margin has to
+     * move that row - silently doing nothing was the single most reported complaint.
+     */
+    private fun nearestTarget(position: Offset, excludeId: String?): DropTarget? {
+        val candidates = dropTargets.values.filter {
+            it.id != excludeId && (it.type == DropTargetType.TAB || it.type == DropTargetType.GROUP_HEADER)
+        }
+        if (candidates.isEmpty()) return null
+        val nearest = candidates.minByOrNull { target ->
+            val c = target.bounds.center
+            val dx = c.x - position.x
+            val dy = c.y - position.y
+            dx * dx + dy * dy
+        } ?: return null
+        val centre = nearest.bounds.center
+        val dx = kotlin.math.abs(centre.x - position.x)
+        val dy = kotlin.math.abs(centre.y - position.y)
+        val reach = maxOf(nearest.bounds.width, nearest.bounds.height) * 1.5f
+        if (dx > reach && dy > reach) {
+            android.util.Log.d("NiraExDrag", "no target near $position (nearest ${nearest.id} is ${dx.toInt()}x${dy.toInt()} away)")
+            return null
+        }
+        return nearest.copy(dropZone = calculateDropZone(position, nearest.bounds))
     }
 
     /**
@@ -979,31 +1011,25 @@ fun Modifier.draggableItem(
     coordinator: DragCoordinator,
     enabled: Boolean = true
 ): Modifier = composed {
-    var itemBounds by remember { mutableStateOf<Rect?>(null) }
+    val id = when (itemType) {
+        is DraggableItemType.Tab -> itemType.tabId
+        is DraggableItemType.Group -> itemType.groupId
+    }
     var itemSize by remember { mutableStateOf(IntSize.Zero) }
+    // The node itself, re-read on every move. Its root position changes while the drag is running
+    // - the list auto-scrolls, the sheet settles - and a pointer position converted with the
+    // geometry captured at drag start lands a row away from the finger, which is exactly the drag
+    // that follows the finger but never puts the tab anywhere.
+    val coords = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
 
     this
         .onGloballyPositioned { coordinates ->
-            val id = when (itemType) {
-                is DraggableItemType.Tab -> itemType.tabId
-                is DraggableItemType.Group -> itemType.groupId
-            }
-
-            itemBounds = Rect(
-                offset = coordinates.positionInRoot(),
-                size = coordinates.size.toSize()
-            )
+            coords.value = coordinates
             itemSize = coordinates.size
-
             coordinator.updateItemPosition(id, coordinates.positionInRoot(), coordinates.size)
         }
         .then(
             if (enabled) {
-                val id = when (itemType) {
-                    is DraggableItemType.Tab -> itemType.tabId
-                    is DraggableItemType.Group -> itemType.groupId
-                }
-
                 Modifier.pointerInput(id) {
                     // The row inside the item has its own clickable, and the list consumes vertical
                     // drags, so the long press has to be watched on the Initial pass - there this
@@ -1011,7 +1037,7 @@ fun Modifier.draggableItem(
                     // press really turns into a drag, so taps and normal scrolling keep working.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        val bounds = itemBounds
+                        val rootDown = coords.value?.localToRoot(down.position) ?: return@awaitEachGesture
                         val dragStarted = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                             while (true) {
                                 val change = awaitPointerEvent(PointerEventPass.Initial).changes
@@ -1021,14 +1047,17 @@ fun Modifier.draggableItem(
                             }
                             false // the finger moved or lifted before the long press fired
                         }
-                        if (dragStarted != null || bounds == null) return@awaitEachGesture
+                        if (dragStarted != null) return@awaitEachGesture
 
-                        coordinator.startDrag(itemType, bounds.topLeft + down.position, bounds, itemSize)
+                        val boundsAtStart = Rect(rootDown, itemSize.toSize())
+                        coordinator.startDrag(itemType, rootDown, boundsAtStart, itemSize)
                         var previous = down.position
                         while (true) {
                             val change = awaitPointerEvent(PointerEventPass.Initial).changes
                                 .firstOrNull { it.id == down.id } ?: break
-                            coordinator.updateDrag(change.position - previous, bounds.topLeft + change.position)
+                            val rootNow = coords.value?.localToRoot(change.position)
+                                ?: rootDown + (change.position - down.position)
+                            coordinator.updateDrag(change.position - previous, rootNow)
                             previous = change.position
                             change.consume()
                             if (!change.pressed) {

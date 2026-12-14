@@ -152,6 +152,8 @@ fun TabContextMenu(
     modifier: Modifier = Modifier
 ) {
     var showProfilePicker by remember { mutableStateOf(false) }
+    var showGroupPicker by remember { mutableStateOf(false) }
+    val allGroups by viewModel.groups.collectAsState()
 
     if (showProfilePicker) {
         ProfilePickerDialog(
@@ -178,6 +180,28 @@ fun TabContextMenu(
                 .padding(bottom = 16.dp)
         ) {
             TabMenuHeader(tab)
+
+            if (showGroupPicker) {
+                // Dragging a tab into a group is the fast path; this is the path that works with
+                // one hand on a small screen, and the only one for a tab hidden behind others.
+                MenuCardGroup(
+                    allGroups.map { group ->
+                        MenuEntry(
+                            icon = { MenuIcon(painterResource(R.drawable.ungroup_24px)) },
+                            text = group.name,
+                            onClick = {
+                                viewModel.addTabToGroup(tab.id, group.id)
+                                onDismiss()
+                            }
+                        )
+                    } + MenuEntry(
+                        icon = { MenuIcon(painterResource(R.drawable.ungroup_24px)) },
+                        text = stringResource(R.string.np_action_back),
+                        onClick = { showGroupPicker = false }
+                    )
+                )
+                return@Column
+            }
 
             MenuCardGroup(
                 buildList {
@@ -214,6 +238,18 @@ fun TabContextMenu(
                             onClick = { showProfilePicker = true }
                         )
                     )
+                    if (allGroups.isNotEmpty()) {
+                        add(
+                            MenuEntry(
+                                icon = { MenuIcon(painterResource(R.drawable.ungroup_24px)) },
+                                text = stringResource(
+                                    if (isInGroup) R.string.np_tab_move_to_group
+                                    else R.string.np_tab_add_to_group
+                                ),
+                                onClick = { showGroupPicker = true }
+                            )
+                        )
+                    }
                 }
             )
         }

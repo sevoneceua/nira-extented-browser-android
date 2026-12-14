@@ -96,6 +96,9 @@
     <string name="np_tools_never">Not checked yet</string>
     <string name="np_tools_unreachable">unreachable</string>
     <string name="np_tools_checked_at">Checked %1$s</string>
+    <string name="np_tab_add_to_group">Add to group</string>
+    <string name="np_tab_move_to_group">Move to another group</string>
+    <string name="np_action_back">Back</string>
     <string name="np_tools_collapse">Collapse results</string>
     <string name="np_tools_expand">Show results</string>
     <string name="np_tools_stale">older than a day</string>

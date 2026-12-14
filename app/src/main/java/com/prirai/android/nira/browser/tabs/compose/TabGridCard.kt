@@ -21,6 +21,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.prirai.android.nira.R
 import com.prirai.android.nira.ui.components.pressScale
 import com.prirai.android.nira.ui.components.thumbnailGradientOverlay
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import mozilla.components.browser.state.state.TabSessionState
 
@@ -201,16 +206,28 @@ private fun CurrentTabFrame(modifier: Modifier) {
     val stroke = with(density) { 1.5.dp.toPx() }
     val dash = with(density) { 6.dp.toPx() }
     val radius = with(density) { 13.dp.toPx() }
+    // The dash swaps colours once a second. Only the card that is actually open draws this, and it
+    // recomposes twice per second, which is nothing next to the thumbnails it sits on top of.
+    var swapped by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1000L)
+            swapped = !swapped
+        }
+    }
     val paints = remember(stroke, dash) {
         listOf(
             dashedFramePaint(CurrentTabBlue.toArgb(), stroke, dash, 0f),
             dashedFramePaint(CurrentTabRed.toArgb(), stroke, dash, dash),
+            dashedFramePaint(CurrentTabRed.toArgb(), stroke, dash, 0f),
+            dashedFramePaint(CurrentTabBlue.toArgb(), stroke, dash, dash),
         )
     }
+    val frame = if (swapped) listOf(paints[2], paints[3]) else listOf(paints[0], paints[1])
     Box(modifier.padding(3.dp).drawBehind {
         val rect = RectF(0f, 0f, size.width, size.height)
         drawIntoCanvas { canvas ->
-            paints.forEach { canvas.nativeCanvas.drawRoundRect(rect, radius, radius, it) }
+            frame.forEach { canvas.nativeCanvas.drawRoundRect(rect, radius, radius, it) }
         }
     })
 }

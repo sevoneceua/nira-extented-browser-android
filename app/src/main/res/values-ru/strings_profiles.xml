@@ -96,6 +96,9 @@
     <string name="np_tools_never">Ещё не проверял</string>
     <string name="np_tools_unreachable">недоступен</string>
     <string name="np_tools_checked_at">Проверено %1$s</string>
+    <string name="np_tab_add_to_group">Добавить в группу</string>
+    <string name="np_tab_move_to_group">В другую группу</string>
+    <string name="np_action_back">Назад</string>
     <string name="np_tools_collapse">Свернуть результаты</string>
     <string name="np_tools_expand">Показать результаты</string>
     <string name="np_tools_stale">старше суток</string>
