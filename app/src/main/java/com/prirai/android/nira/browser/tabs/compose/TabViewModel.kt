@@ -282,9 +282,10 @@ class TabViewModel(
     }
 
     /** True for the profile page: it is the one tab that must never end up inside a group. */
-    private fun isStartPage(tabId: String): Boolean =
-        _tabs.value.firstOrNull { it.id == tabId }?.content.url ==
-            com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.START_URL
+    private fun isStartPage(tabId: String): Boolean {
+        val tab = _tabs.value.firstOrNull { it.id == tabId } ?: return false
+        return tab.content.url == com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.START_URL
+    }
 
     /**
      * Get tabs in the correct order.
