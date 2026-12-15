@@ -3,6 +3,25 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.77
+
+### Fixed
+- **"Everything is red" after a check with the speed test on.** Two separate bugs made working
+  proxies look broken.
+  - TLS was put on the *socket* under the tunnel. For Socks and HTTP-connect that is the same pipe,
+    so those measured; for shadowsocks and xray the tunnel is already encrypted by its own layer,
+    so raw TLS bytes went into a ciphertext pipe and the peer hung up - every proxy of such a
+    profile then reported "tls connection closed". TLS is now layered over the tunnel's streams,
+    which is right for every transport; the socket route stays as a fallback.
+  - The Cloudflare endpoint was asked for `bytes=0` and answered 400 - the endpoint that was meant
+    to catch a dead server list was itself unusable. It asks for one byte now, and it is tried
+    *first*: it is anycast and does not filter by the exit network, so a number exists even when a
+    public LibreSpeed instance answers 404 to a datacenter address (a few of them do).
+- **A proxy that works but could not be measured is no longer an error line.** Three states:
+  measured (the numbers and the server that gave them), working but refused by the test point
+  (grey, with the reason), unreachable (red). A profile whose speed test has not reached its turn
+  says so instead of showing nothing.
+
 ## 0.76
 
 ### Fixed

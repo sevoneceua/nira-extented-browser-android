@@ -21,7 +21,7 @@ object SpeedServers {
      * and that is the point: when the whole list above is dead or blocked, ping and download still
      * get measured somewhere, and that somewhere is the same service a user can compare against.
      */
-    val FALLBACK = SpeedServer("Cloudflare", "https://speed.cloudflare.com", "__down?bytes=0", "__down?bytes=6000000")
+    val FALLBACK = SpeedServer("Cloudflare", "https://speed.cloudflare.com", "__down?bytes=1", "__down?bytes=6000000")
 
     /**
      * Taken from the official server-list.json of the LibreSpeed project (December 2026). Kept

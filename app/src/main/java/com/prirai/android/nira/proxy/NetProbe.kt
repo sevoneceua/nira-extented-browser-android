@@ -1,6 +1,12 @@
 package com.prirai.android.nira.proxy
 
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketAddress
 import java.net.URI
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -98,7 +104,7 @@ object NetProbe {
         servers: List<SpeedServer>,
         fallback: SpeedServer,
     ): NetMeasurement {
-        val attempts = (servers.take(2) + fallback).distinctBy { it.base }
+        val attempts = (fallback + servers.take(3)).distinctBy { it.base }
         val notes = ArrayList<String>(attempts.size)
         for (server in attempts) {
             val target = Target.of(server.base)
@@ -152,18 +158,82 @@ object NetProbe {
         }
     }
 
-    /** TLS on top of the tunnel socket: this is what "https through a proxy" means here. */
+    /**
+     * TLS on top of the tunnel. Over its *streams*, not over its socket: a shadowsocks or xray
+     * tunnel is encrypted by its own layer, so putting TLS directly on the underlying TCP socket
+     * sends ciphertext into a ciphertext pipe and the peer drops the connection. Socks and
+     * HTTP-connect are byte-transparent, so for them the socket path also works - it stays as the
+     * fallback in case a fake socket is refused by the TLS stack.
+     */
     private fun upgradeToTls(tunnel: Tunnel, target: Target): Pair<Tunnel, Long> {
         val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
         val start = System.nanoTime()
         val ssl = try {
-            factory.createSocket(tunnel.socket, target.host, target.port, true) as SSLSocket
-        } catch (e: Exception) {
-            throw IOException("tls ${short(e)}")
+            factory.createSocket(StreamTunnelSocket(tunnel, target.host, target.port), target.host, target.port, true) as SSLSocket
+        } catch (over: Exception) {
+            try {
+                factory.createSocket(tunnel.socket, target.host, target.port, true) as SSLSocket
+            } catch (e: Exception) {
+                throw IOException("tls ${short(e)} (${short(over)})")
+            }
         }
         ssl.soTimeout = STAGE_TIMEOUT_MS
         ssl.startHandshake()
         return Tunnel(ssl.getInputStream(), ssl.getOutputStream(), ssl) to (System.nanoTime() - start) / 1_000_000
+    }
+
+    /**
+     * A socket that is already connected and whose bytes go through a tunnel. Only the methods a
+     * TLS stack actually calls are given a sane answer; the rest are inert rather than inherited
+     * from an unconnected [Socket], which would throw.
+     */
+    private class StreamTunnelSocket(private val tunnel: Tunnel, host: String, private val port: Int) : Socket() {
+        private val address: InetAddress? = runCatching { InetAddress.getByName(host) }.getOrNull()
+        private var closed = false
+        private var readTimeout = STAGE_TIMEOUT_MS
+
+        override fun getInputStream(): InputStream = tunnel.input
+        override fun getOutputStream(): OutputStream = tunnel.output
+        override fun connect(endpoint: SocketAddress?, timeout: Int) {}
+        override fun connect(address: String?, port: Int) {}
+        override fun bind(localpoint: SocketAddress?) {}
+        override fun isConnected(): Boolean = true
+        override fun isBound(): Boolean = true
+        override fun isClosed(): Boolean = closed
+        override fun isInputShutdown(): Boolean = false
+        override fun isOutputShutdown(): Boolean = false
+        override fun getInetAddress(): InetAddress = address ?: super.getInetAddress()
+        override fun getLocalAddress(): InetAddress = address ?: super.getLocalAddress()
+        override fun getRemoteSocketAddress(): SocketAddress? = address?.let { InetSocketAddress(it, port) }
+        override fun getLocalSocketAddress(): SocketAddress? = getRemoteSocketAddress()
+        override fun setSoTimeout(timeoutMillis: Int) {
+            readTimeout = timeoutMillis
+            tunnel.setReadTimeout(timeoutMillis)
+        }
+
+        override fun getSoTimeout(): Int = readTimeout
+        override fun setTcpNoDelay(on: Boolean) {}
+        override fun getTcpNoDelay(): Boolean = true
+        override fun setKeepAlive(on: Boolean) {}
+        override fun getKeepAlive(): Boolean = true
+        override fun setReuseAddress(on: Boolean) {}
+        override fun getReuseAddress(): Boolean = true
+        override fun setSendBufferSize(size: Int) {}
+        override fun getSendBufferSize(): Int = 64 * 1024
+        override fun setReceiveBufferSize(size: Int) {}
+        override fun getReceiveBufferSize(): Int = 64 * 1024
+        override fun setTrafficClass(tc: Int) {}
+        override fun getTrafficClass(): Int = 0
+        override fun setSoLinger(on: Boolean, seconds: Int) {}
+        override fun getSoLinger(): Int = -1
+        override fun shutdownInput() {}
+        override fun shutdownOutput() {}
+        override fun sendUrgentData(data: Int) {}
+        override fun getChannel(): java.nio.channels.SocketChannel? = null
+        override fun close() {
+            closed = true
+            runCatching { tunnel.close() }
+        }
     }
 
     private fun measure(

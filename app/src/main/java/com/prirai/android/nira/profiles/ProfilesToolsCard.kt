@@ -302,19 +302,30 @@ internal fun ProfilesCheckCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             r.proxies.sortedBy { it.rank }.forEach { row ->
-                                val line = if (row.reachable) {
-                                    listOf(row.renderMetrics(), row.error).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
-                                } else {
-                                    row.error.ifBlank { unreachableLabel }
+                                // three states, and only one of them is an error: a proxy that
+                                // carries traffic but whose test point refused to answer works
+                                val (line, tone) = when {
+                                    !row.reachable -> row.error.ifBlank { unreachableLabel } to 1
+                                    row.pingMs > 0 || row.downloadMbps > 0 ->
+                                        listOf(row.renderMetrics(), row.server, row.error)
+                                            .filter { it.isNotBlank() }.joinToString(" \u00b7 ") to 0
+                                    else -> stringResource(R.string.np_chk_row_notmeasured, row.error) to 2
                                 }
                                 Text(
                                     "      " + row.label + ": " + line,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (row.reachable && row.pingMs > 0) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    } else {
-                                        MaterialTheme.colorScheme.error
+                                    color = when (tone) {
+                                        0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                        1 -> MaterialTheme.colorScheme.error
+                                        else -> MaterialTheme.colorScheme.outline
                                     },
+                                )
+                            }
+                            if (withSpeed && r.proxies.isEmpty() && r.reachable) {
+                                Text(
+                                    "      " + stringResource(R.string.np_chk_row_waiting),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
                                 )
                             }
                         }
