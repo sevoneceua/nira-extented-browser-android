@@ -6,21 +6,31 @@ workflow uses it as the GitHub Release description and fails if it is missing.
 ## 0.77
 
 ### Fixed
-- **"Everything is red" after a check with the speed test on.** Two separate bugs made working
-  proxies look broken.
+- **"Everything is red" after a check with the speed test on, on proxies that work fine.** Three
+  bugs stacked on top of each other, and the first one made the other two look like proxy problems.
+  - The request path was joined by concatenation: an instance published under a subdirectory
+    (`…/backend` plus `empty.php`) was asked for `/backendempty.php` - **404** - and one without a
+    path (`speed.cloudflare.com` plus `__down`) got `GET __down?bytes=1`, a request line without a
+    leading slash - **400**. Every server in the list answered the same way through every proxy, so
+    the report was full of http codes and no measurement. Paths are now joined with exactly one
+    slash and always a leading one.
+  - TLS was put on the *socket* under the tunnel.
   - TLS was put on the *socket* under the tunnel. For Socks and HTTP-connect that is the same pipe,
     so those measured; for shadowsocks and xray the tunnel is already encrypted by its own layer,
     so raw TLS bytes went into a ciphertext pipe and the peer hung up - every proxy of such a
     profile then reported "tls connection closed". TLS is now layered over the tunnel's streams,
     which is right for every transport; the socket route stays as a fallback.
-  - The Cloudflare endpoint was asked for `bytes=0` and answered 400 - the endpoint that was meant
-    to catch a dead server list was itself unusable. It asks for one byte now, and it is tried
-    *first*: it is anycast and does not filter by the exit network, so a number exists even when a
-    public LibreSpeed instance answers 404 to a datacenter address (a few of them do).
+  - The Cloudflare endpoint was asked for `bytes=0`, which it refuses. It asks for one byte now, and
+    it is tried *first*: it is anycast and does not filter by the exit network, so a number exists
+    even when a public instance does not like the address the proxy exits from.
 - **A proxy that works but could not be measured is no longer an error line.** Three states:
   measured (the numbers and the server that gave them), working but refused by the test point
   (grey, with the reason), unreachable (red). A profile whose speed test has not reached its turn
   says so instead of showing nothing.
+- **The report stopped spilling.** A proxy that did produce numbers no longer lists the servers that
+  refused it along the way; one attempt now contributes one reason instead of two; the reasons are
+  cut short and the `ssl=0x7894…` pointer of a TLS stack message is replaced by "tls handshake
+  rejected"; and no more than six attempts are described at all.
 
 ## 0.76
 

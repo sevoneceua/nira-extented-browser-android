@@ -104,7 +104,7 @@ object NetProbe {
         servers: List<SpeedServer>,
         fallback: SpeedServer,
     ): NetMeasurement {
-        val attempts = (listOf(fallback) + servers.take(3)).distinctBy { it.base }
+        val attempts = (listOf(fallback) + servers.take(2)).distinctBy { it.base }
         val notes = ArrayList<String>(attempts.size)
         for (server in attempts) {
             val target = Target.of(server.base)
@@ -137,7 +137,11 @@ object NetProbe {
                 NetMeasurement(connectMs = connectMs, note = short(e))
             }
             if (outcome != null && outcome.ok) return outcome
-            notes += "${server.label}: " + (outcome?.note?.ifBlank { "no answer" } ?: "tls failed")
+            // the tls branch above already wrote its reason, so this one only speaks when nothing did
+            val why = outcome?.note?.ifBlank { "no answer" } ?: ""
+            if (why.isNotEmpty()) notes += "${server.label}: ${clean(why)}"
+            else if (notes.none { it.startsWith("${server.label}:") }) notes += "${server.label}: tls"
+            if (notes.size >= 6) break
         }
         return NetMeasurement(note = notes.joinToString("; ").take(240))
     }
@@ -282,7 +286,7 @@ object NetProbe {
 
     /** Sends one GET on the live keep-alive connection and reads only its headers. */
     private fun request(t: Tunnel, target: Target, path: String): Head {
-        val get = "GET ${target.prefix}$path HTTP/1.1\r\nHost: ${target.host}\r\nUser-Agent: NiraEx/1.0\r\nAccept: */*\r\n\r\n"
+        val get = "GET ${target.url(path)} HTTP/1.1\r\nHost: ${target.host}\r\nUser-Agent: NiraEx/1.0\r\nAccept: */*\r\n\r\n"
         val start = System.nanoTime()
         try {
             t.output.write(get.toByteArray())
@@ -360,10 +364,27 @@ object NetProbe {
         return bytes to (System.currentTimeMillis() - start)
     }
 
-    private fun short(e: Throwable): String = (e.message ?: e.javaClass.simpleName).take(80)
+    private fun short(e: Throwable): String = clean((e.message ?: e.javaClass.simpleName).take(80))
+
+    /** "Read error: ssl=0xb4000078945fec08: Failure in SSL library, usually a protocol" -> "tls handshake rejected" */
+    private fun clean(text: String): String {
+        val noPointer = text.replace(Regex("ssl=0x[0-9a-fA-F]+:?\s*"), "")
+        return (if (noPointer.contains("Failure in SSL library")) "tls handshake rejected" else noPointer).take(70)
+    }
 
     /** Scheme, host, port and the path a backend lives under. */
     private class Target(val host: String, val port: Int, val tls: Boolean, val prefix: String) {
+        /**
+         * The request line's path: prefix and file joined with exactly one slash and always
+         * starting with one. "GET backend/empty.php" and "GET /backendempty.php" are what the naive
+         * join produced - a 400 from Cloudflare and a 404 from every instance under a subdirectory,
+         * which looked like broken proxies and was a broken url.
+         */
+        fun url(file: String): String {
+            val name = file.trimStart('/')
+            return if (prefix.isEmpty()) "/$name" else "$prefix/$name"
+        }
+
         companion object {
             fun of(base: String): Target? {
                 val normalized = if (base.startsWith("//")) "https:$base" else base
