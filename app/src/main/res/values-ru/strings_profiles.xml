@@ -96,6 +96,16 @@
     <string name="np_tools_never">Ещё не проверял</string>
     <string name="np_tools_unreachable">недоступен</string>
     <string name="np_tools_checked_at">Проверено %1$s</string>
+    <string name="np_speed_switch">Замер скорости</string>
+    <string name="np_speed_hint">Тестовых серверов: %1$d. Каждый прокси каждого профиля замеряется, несколько секунд на прокси</string>
+    <string name="np_speed_no_servers">Замер включён, но тестовых серверов нет - добавь их в настройках</string>
+    <string name="np_speed_servers_title">Тестовые серверы скорости</string>
+    <string name="np_speed_servers_hint">По одному в строке: имя|url или просто url. Необязательно: |pingFile|downloadFile, если бэкенд не PHP</string>
+    <string name="np_speed_servers_reset">Вернуть встроенный список</string>
+    <string name="np_speed_sort">Сортировать по скорости</string>
+    <string name="np_speed_sort_none">Пока нечем: сначала сделай замер скорости со списка профилей</string>
+    <string name="np_speed_sort_done">Самый быстрый: %1$s Мбит/с</string>
+    <string name="np_speed_sort_done_ms">Самый быстрый: %1$d мс</string>
     <string name="np_tab_add_to_group">Добавить в группу</string>
     <string name="np_tab_move_to_group">В другую группу</string>
     <string name="np_tools_collapse">Свернуть результаты</string>

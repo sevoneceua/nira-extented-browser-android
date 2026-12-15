@@ -40,6 +40,22 @@ internal object ProfilesCheckStore {
                     via = e.optString("via"),
                     millis = e.optLong("millis"),
                     error = e.optString("error"),
+                    downloadMbps = e.optDouble("mbps", 0.0),
+                    proxies = e.optJSONArray("proxies").let { arr ->
+                        if (arr == null) emptyList() else (0 until arr.length()).map { i ->
+                            val row = arr.optJSONObject(i) ?: return@map null
+                            ProxySpeed(
+                                id = row.optString("id"),
+                                label = row.optString("label"),
+                                reachable = row.optBoolean("reachable"),
+                                ttfbMs = row.optLong("ttfb"),
+                                downloadMbps = row.optDouble("mbps", 0.0),
+                                server = row.optString("server"),
+                                country = row.optString("country"),
+                                error = row.optString("error"),
+                            )
+                        }.filterNotNull()
+                    },
                 )
             }
             Snapshot(obj.optLong("at"), results)
@@ -60,7 +76,26 @@ internal object ProfilesCheckStore {
                     .put("city", r.city)
                     .put("via", r.via)
                     .put("millis", r.millis)
-                    .put("error", r.error),
+                    .put("error", r.error)
+                    .put("mbps", r.downloadMbps)
+                    .put(
+                        "proxies",
+                        org.json.JSONArray().apply {
+                            r.proxies.forEach { row ->
+                                put(
+                                    JSONObject()
+                                        .put("id", row.id)
+                                        .put("label", row.label)
+                                        .put("reachable", row.reachable)
+                                        .put("ttfb", row.ttfbMs)
+                                        .put("mbps", row.downloadMbps)
+                                        .put("server", row.server)
+                                        .put("country", row.country)
+                                        .put("error", row.error),
+                                )
+                            }
+                        },
+                    ),
             )
         }
         val json = JSONObject().put("at", checkedAt).put("results", entries).toString()

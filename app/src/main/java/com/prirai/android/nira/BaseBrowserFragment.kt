@@ -1106,8 +1106,22 @@ abstract class BaseBrowserFragment : Fragment(), UserInteractionHandler, Activit
                 unifiedToolbar?.expand()
             }
             
-            // Restore window insets padding to swipeRefresh
+            // The bottom bar pads itself out of the navigation-bar insets, and the last dispatch it
+            // saw during immersive mode reported no navigation bar at all. Asking only the engine
+            // view or this fragment's root to re-dispatch is not enough: the toolbar lives in a
+            // different branch of the hierarchy, so the request has to start at the window's decor
+            // view. The bars come back with an animation, and a dispatch that lands mid-animation
+            // still reports zero, hence the second one after it settles.
+            val decor = requireActivity().window.decorView
             binding.swipeRefresh.requestApplyInsets()
+            ViewCompat.requestApplyInsets(decor)
+            unifiedToolbar?.let { ViewCompat.requestApplyInsets(it) }
+            decor.postDelayed({
+                if (isAdded) {
+                    ViewCompat.requestApplyInsets(decor)
+                    unifiedToolbar?.let { ViewCompat.requestApplyInsets(it) }
+                }
+            }, 400L)
             
             // Notify subclasses about fullscreen change (for modern toolbar system)
             onFullScreenModeChanged(false)

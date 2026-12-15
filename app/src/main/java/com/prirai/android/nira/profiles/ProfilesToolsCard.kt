@@ -16,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.prirai.android.nira.BuildConfig
 import com.prirai.android.nira.R
 import com.prirai.android.nira.browser.profile.BrowserProfile
+import com.prirai.android.nira.proxy.SpeedServers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -66,6 +68,8 @@ internal fun ProfilesCheckCard(
     var checkedAt by remember { mutableStateOf(0L) }
     var collapsed by remember { mutableStateOf(false) }
     var copied by remember { mutableStateOf(false) }
+    var withSpeed by remember { mutableStateOf(SpeedServers.isEnabled(context)) }
+    var servers by remember { mutableStateOf(SpeedServers.list(context)) }
     // resolved here: onClick lambdas are not composable context
     val unreachableLabel = stringResource(R.string.np_tools_unreachable)
     val report = {
@@ -123,15 +127,32 @@ internal fun ProfilesCheckCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(
+                        checked = withSpeed,
+                        onCheckedChange = { on ->
+                            withSpeed = on
+                            servers = SpeedServers.list(context)
+                            scope.launch(Dispatchers.IO) { SpeedServers.setEnabled(context, on) }
+                        },
+                    )
+                    Text(
+                        stringResource(R.string.np_speed_switch),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
                 Button(onClick = {
                     if (checking) return@Button
                     checking = true
                     results = emptyMap()
+                    // read again: the user may have edited the list in settings since this opened
+                    val probes = if (withSpeed) SpeedServers.list(context).also { servers = it } else emptyList()
                     scope.launch {
                         val out = LinkedHashMap<String, ProfileNetResult>()
                         profiles.sortedBy { it.name.lowercase() }.forEach { p ->
                             // one chain at a time: parallel probes would race the same proxy
-                            out[p.id] = withContext(Dispatchers.IO) { ProfilesQuickCheck.probe(p) }
+                            out[p.id] = withContext(Dispatchers.IO) { ProfilesQuickCheck.probe(p, probes.isNotEmpty(), probes) }
                             results = out.toMap()
                             onResults(results)
                         }
@@ -143,6 +164,7 @@ internal fun ProfilesCheckCard(
                             // ever unfolds it
                             ProfilesCheckStore.save(context, at, finished)
                             ProfilesCheckStore.setCollapsed(context, false)
+                            ProxySpeedStore.remember(context, ProfilesQuickCheck.measurements(finished, at))
                         }
                         collapsed = false
                         checking = false
@@ -164,6 +186,19 @@ internal fun ProfilesCheckCard(
             }
             if (copied) {
                 Text(stringResource(R.string.np_chk_diag_copied), style = MaterialTheme.typography.labelSmall)
+            }
+            if (withSpeed && servers.isEmpty()) {
+                Text(
+                    stringResource(R.string.np_speed_no_servers),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else if (withSpeed) {
+                Text(
+                    stringResource(R.string.np_speed_hint, servers.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             if (results.isEmpty() && !checking) {
                 Text(
@@ -188,6 +223,7 @@ internal fun ProfilesCheckCard(
                                     r.exitIp,
                                     listOf(r.country, r.city).filter { it.isNotBlank() }.joinToString(", "),
                                     if (r.millis > 0) "${r.millis} ms" else "",
+                                    if (r.downloadMbps > 0) String.format("%.1f Mbit/s", r.downloadMbps) else "",
                                 ).filter { it.isNotBlank() }.joinToString(" · ")
                             } else {
                                 r.error.ifBlank { "" }

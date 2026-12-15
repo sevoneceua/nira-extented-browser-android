@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import com.prirai.android.nira.browser.history.TabHistoryBottomSheet
@@ -766,6 +767,9 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
         unifiedToolbar?.apply {
             isVisible = true
             post {
+                // a view that was gone does not reliably catch the window dispatch on its own
+                ViewCompat.requestApplyInsets(this)
+                requireActivity().window.decorView.requestApplyInsets()
                 requestApplyInsets()
                 expand()
                 requestLayout()

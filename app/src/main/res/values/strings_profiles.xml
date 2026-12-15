@@ -96,6 +96,16 @@
     <string name="np_tools_never">Not checked yet</string>
     <string name="np_tools_unreachable">unreachable</string>
     <string name="np_tools_checked_at">Checked %1$s</string>
+    <string name="np_speed_switch">Speed test</string>
+    <string name="np_speed_hint">%1$d test servers: every proxy of every profile is measured, a few seconds each</string>
+    <string name="np_speed_no_servers">Speed test is on but no test server is configured - open Settings</string>
+    <string name="np_speed_servers_title">Speed test servers</string>
+    <string name="np_speed_servers_hint">One per line: name|url or url. Optional: |pingFile|downloadFile for a non-PHP backend.</string>
+    <string name="np_speed_servers_reset">Restore the built-in list</string>
+    <string name="np_speed_sort">Sort by speed</string>
+    <string name="np_speed_sort_none">Nothing to sort by yet: run the speed test from the profile list first</string>
+    <string name="np_speed_sort_done">Fastest: %1$s Mbit/s</string>
+    <string name="np_speed_sort_done_ms">Fastest: %1$d ms</string>
     <string name="np_tab_add_to_group">Add to group</string>
     <string name="np_tab_move_to_group">Move to another group</string>
     <string name="np_tools_collapse">Collapse results</string>

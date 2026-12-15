@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -63,6 +64,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+
+/** Measured proxies first (throughput, then latency), the unmeasured ones keep their order. */
+private fun List<Pair<ProxyDraft, ProxySpeedStore.Entry?>>.sortedWithBy(): List<ProxyDraft> {
+    val rank = { e: ProxySpeedStore.Entry? -> if (e == null) Double.MAX_VALUE else e.rank }
+    return sortedBy { rank(it.second) }.map { it.first }
+}
 
 internal data class ProxyDraft(
     val id: String = UUID.randomUUID().toString(),
@@ -127,6 +134,7 @@ internal fun ProfileEditScreen(
     val catalog = remember { com.prirai.android.nira.addons.ExtensionCatalog.list(context) }
     val selectedExt = remember(profile?.id) { mutableStateListOf<String>().apply { addAll(profile?.extensions ?: emptyList()) } }
     var error by remember { mutableStateOf<String?>(null) }
+    var speedNote by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     fun validate(): String? {
@@ -267,6 +275,38 @@ internal fun ProfileEditScreen(
             OutlinedButton(onClick = { proxies.add(ProxyDraft()) }) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Text(stringResource(R.string.np_proxy_add), modifier = Modifier.padding(start = 8.dp))
+            }
+            // The order of this list is the failover order, so putting the measured fastest proxy
+            // on top is the whole point of measuring them. Manual arrows stay available: the
+            // numbers are one run's opinion, not a fact.
+            if (proxies.size > 1) {
+                OutlinedButton(onClick = {
+                    val measured = ProxySpeedStore.all(context)
+                    val scored = proxies.map { it to measured[it.id]?.takeIf { e -> e.usable } }
+                    if (scored.none { it.second != null }) {
+                        speedNote = context.getString(R.string.np_speed_sort_none)
+                        return@OutlinedButton
+                    }
+                    val sorted = scored.sortedWithBy()
+                    proxies.clear()
+                    proxies.addAll(sorted)
+                    val top = measured[sorted.first().id]
+                    speedNote = if (top != null && top.downloadMbps > 0) {
+                        context.getString(R.string.np_speed_sort_done, String.format("%.1f", top.downloadMbps))
+                    } else {
+                        context.getString(R.string.np_speed_sort_done_ms, top?.ttfbMs ?: 0)
+                    }
+                }) {
+                    Icon(Icons.Default.Refresh, contentDescription = null)
+                    Text(stringResource(R.string.np_speed_sort), modifier = Modifier.padding(start = 8.dp))
+                }
+                speedNote?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             if (catalog.isNotEmpty()) {

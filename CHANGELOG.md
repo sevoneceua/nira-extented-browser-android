@@ -3,6 +3,31 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.74
+
+### Fixed
+- **The bottom toolbar no longer sits under the Android navigation bar after a fullscreen video.**
+  The bar takes its bottom padding from the navigation-bar insets, and the last dispatch it received
+  in immersive mode said "there is no navigation bar". Re-asking from the fragment never reached it
+  - the toolbar lives in another branch of the view tree - so the request now starts at the window's
+  decor view and is repeated after the bars finish animating back.
+- **The outline of the current tab is thicker**: 2.6 dp instead of 1.5 dp, dash 7 dp, inset 4 dp.
+
+### New
+- **Speed test of every proxy of every profile, straight from the profile list.** A switch next to
+  "Check all": each proxy is measured through its own chain against LibreSpeed test servers -
+  latency and download throughput, not just "does it answer". The report lists the proxies of a
+  profile ranked, the fastest one is the number shown for the profile, and the whole thing goes to
+  the clipboard as before.
+- **"Sort by speed" in the profile editor** reorders the proxy list by those measurements, because
+  the order of that list is the order of the failover. Manual arrows stay; the numbers are one
+  run's opinion.
+- **The test servers belong to the user now.** The settings on the profile screen gained an editor:
+  one server per line, `name|url` or just `url`, with optional `|pingFile|downloadFile` for a
+  backend that is not the reference PHP one, plus "restore the built-in list". The built-in eight
+  come from the official server-list.json of LibreSpeed (December 2026) and are in TODO.md together
+  with what still has to be measured (upload, real ping/jitter).
+
 ## 0.73
 
 ### Fixed

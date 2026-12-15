@@ -32,7 +32,9 @@ data class ProxyEntry(
 }
 
 /** An established, ready-to-use byte tunnel to the requested target. */
-class Tunnel(val input: InputStream, val output: OutputStream, private val socket: Socket) : Closeable {
+/** The socket is exposed so a tunnel can be upgraded to TLS in place (speed test servers are
+ *  https-only), which is the only thing that needs the transport underneath the streams. */
+class Tunnel(val input: InputStream, val output: OutputStream, val socket: Socket) : Closeable {
     fun setReadTimeout(ms: Int) {
         try { socket.soTimeout = ms } catch (_: Exception) {}
     }

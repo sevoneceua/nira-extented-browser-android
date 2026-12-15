@@ -199,12 +199,12 @@ fun TabGridCard(
     }
 }
 
-/** A rounded 1.5 dp dash: blue dashes, then red ones shifted by half a period. */
+/** A rounded 2.6 dp dash: blue dashes, then red ones shifted by half a period. */
 @Composable
 private fun CurrentTabFrame(modifier: Modifier) {
     val density = LocalDensity.current
-    val stroke = with(density) { 1.5.dp.toPx() }
-    val dash = with(density) { 6.dp.toPx() }
+    val stroke = with(density) { 2.6.dp.toPx() }
+    val dash = with(density) { 7.dp.toPx() }
     val radius = with(density) { 13.dp.toPx() }
     // The dash swaps colours once a second. Only the card that is actually open draws this, and it
     // recomposes twice per second, which is nothing next to the thumbnails it sits on top of.
@@ -224,7 +224,7 @@ private fun CurrentTabFrame(modifier: Modifier) {
         )
     }
     val frame = if (swapped) listOf(paints[2], paints[3]) else listOf(paints[0], paints[1])
-    Box(modifier.padding(3.dp).drawBehind {
+    Box(modifier.padding(4.dp).drawBehind {
         val rect = RectF(0f, 0f, size.width, size.height)
         drawIntoCanvas { canvas ->
             frame.forEach { canvas.nativeCanvas.drawRoundRect(rect, radius, radius, it) }
