@@ -3,7 +3,11 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
-## 0.77
+## 0.78
+
+The path-join fix below is what 0.77 was supposed to contain: the 0.77 tag was cut from a commit
+before it landed, so that build still reports 400 and 404 for servers it never asked correctly.
+
 
 ### Fixed
 - **"Everything is red" after a check with the speed test on, on proxies that work fine.** Three
