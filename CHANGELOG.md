@@ -3,6 +3,21 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.76
+
+### Fixed
+- **The update row on the profile list stopped being all-or-nothing.** It re-read GitHub's
+  `releases/latest` on every visit, anonymously: sixty requests an hour per IP address, and a phone
+  behind a provider's shared address shares that window with strangers. One 403 and the card had
+  nothing to say. Now the response is cached with its `ETag` and re-asked conditionally (a 304 does
+  not count against the quota at all), a rate-limited or failed read falls back to the last release
+  actually seen and marks itself as such, and a real error names the reason plus the quota hint
+  GitHub sends (requests left, when the window resets). A newer release whose files are still being
+  attached is reported as that instead of offering an empty link, and so is a device ABI with no
+  build.
+- **A debug build no longer reports "no updates".** It never looks at GitHub (a release APK cannot
+  install over a debug signature), and pretending otherwise hid "current" from "did not check".
+
 ## 0.75
 
 ### Fixed
@@ -20,19 +35,6 @@ workflow uses it as the GitHub Release description and fails if it is missing.
   attempt is shown instead of a bare dash.
 - **Downloads stop early on purpose**: 6 MB or 3 seconds, whichever comes first, so a fast proxy
   and a slow one are both measured inside the same window.
-
-### Fixed (also)
-- **The update row on the profile list stopped being all-or-nothing.** It re-read GitHub's
-  `releases/latest` on every visit, anonymously: sixty requests an hour per IP address, and a phone
-  behind a provider's shared address shares that window with strangers. One 403 and the card had
-  nothing to say. Now the response is cached with its `ETag` and re-asked conditionally (a 304 does
-  not count against the quota at all), a rate-limited or failed read falls back to the last release
-  actually seen and marks itself as such, and a real error names the reason plus the quota hint
-  GitHub sends (requests left, when the window resets). A newer release whose files are still being
-  attached is reported as that instead of offering an empty link, and so is a device ABI with no
-  build.
-- **A debug build no longer reports "no updates".** It never looks at GitHub (a release APK cannot
-  install over a debug signature), and pretending otherwise hid "current" from "did not check".
 
 ### New
 - **The check runs in two phases and says where it is.** Reachability of all profiles at once
