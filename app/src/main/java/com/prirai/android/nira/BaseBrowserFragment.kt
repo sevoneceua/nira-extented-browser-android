@@ -1,7 +1,9 @@
 package com.prirai.android.nira
 
 // import com.prirai.android.nira.browser.home.HomeFragmentDirections // Removed - using BrowserFragment for homepage
+import com.prirai.android.nira.browser.profile.AppSettings
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -132,6 +134,8 @@ abstract class BaseBrowserFragment : Fragment(), UserInteractionHandler, Activit
     // Web content position manager for toolbar and keyboard handling
     private var webContentPositionManager: com.prirai.android.nira.browser.WebContentPositionManager? = null
     private val webExtensionPromptFeature = ViewBoundFeatureWrapper<WebExtensionPromptFeature>()
+    /** What the activity asked for before a fullscreen video took the orientation away. */
+    private var orientationBeforeFullscreen: Int? = null
     private var fullScreenMediaSessionFeature =
         ViewBoundFeatureWrapper<MediaSessionFullscreenFeature>()
     private val searchFeature = ViewBoundFeatureWrapper<SearchFeature>()
@@ -1073,6 +1077,13 @@ abstract class BaseBrowserFragment : Fragment(), UserInteractionHandler, Activit
             )
             (view as? SwipeGestureLayout)?.isSwipeEnabled = false
 
+            // A landscape video in a phone held upright is a letterbox, and the system rotation
+            // lock would normally refuse to help here. Full sensor means the video decides.
+            if (AppSettings.fullscreenRotate(requireContext().applicationContext)) {
+                orientationBeforeFullscreen = requireActivity().requestedOrientation
+                requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            }
+
             // Completely hide and collapse toolbar
             unifiedToolbar?.collapse()
             unifiedToolbar?.visibility = View.GONE
@@ -1094,6 +1105,10 @@ abstract class BaseBrowserFragment : Fragment(), UserInteractionHandler, Activit
             // Notify subclasses about fullscreen change (for modern toolbar system)
             onFullScreenModeChanged(true)
         } else {
+            orientationBeforeFullscreen?.let {
+                requireActivity().requestedOrientation = it
+                orientationBeforeFullscreen = null
+            }
             requireActivity().exitImmersiveMode(
                 unregisterOnApplyWindowInsetsListener = binding.engineView::removeWindowInsetsListener,
             )

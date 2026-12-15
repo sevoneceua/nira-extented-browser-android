@@ -4,7 +4,7 @@ import android.content.Context
 import com.prirai.android.nira.browser.profile.CrossProcessPrefs
 
 /**
- * The speed test servers [SpeedProbe] is allowed to talk to, and whether the profile list measures
+ * The speed test servers [com.prirai.android.nira.proxy.NetProbe] is allowed to talk to, and whether the profile list measures
  * speed at all. Public instances come and go and their paths are theirs to change, so the list is
  * editable and what is stored here overrides the built-in set instead of being merged with it.
  *
@@ -20,6 +20,13 @@ object SpeedServers {
      * Taken from the official server-list.json of the LibreSpeed project (December 2026). Kept
      * deliberately short: these are candidates, not a promise, which is why the list is editable.
      */
+    /**
+     * Cloudflare's own speed endpoints, the ones its browser test uses. Not a LibreSpeed instance,
+     * and that is the point: when the whole list above is dead or blocked, ping and download still
+     * get measured somewhere, and that somewhere is the same service a user can compare against.
+     */
+    val FALLBACK = SpeedServer("Cloudflare", "https://speed.cloudflare.com", "__down?bytes=0", "__down?bytes=6000000")
+
     val BUILT_IN = listOf(
         SpeedServer("Amsterdam \u00b7 Clouvider", "https://ams.speedtest.clouvider.net/backend"),
         SpeedServer("Frankfurt \u00b7 Clouvider", "https://fra.speedtest.clouvider.net/backend"),

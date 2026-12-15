@@ -3,6 +3,40 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.75
+
+### Fixed
+- **Ping is a ping now.** The number the profile list showed as latency was the whole exit-geo
+  lookup: two third-party HTTP endpoints in a row through the proxy, each with an eight-second
+  timeout, so a slow or blocked geo service came out as "8 seconds of latency". Latency is now
+  measured the way it should be - several round trips to the test point on one already open
+  connection, with a 2.5 s ceiling - and a timeout is reported as a timeout instead of becoming a
+  huge number. The connection set-up and the TLS handshake are separate numbers (`+18ms connect`,
+  `ping 140±12 ms`), and the geo lookup time is still there but labelled "geo".
+- **The speed test survives its own servers.** Only two servers of the list are tried per proxy,
+  and after them Cloudflare's speed endpoints (`speed.cloudflare.com/__down`) are always tried, so
+  a stale or blocked LibreSpeed list costs a second instead of losing the measurement. The server
+  that produced the numbers is named in the result; when nothing answered, the reason of every
+  attempt is shown instead of a bare dash.
+- **Downloads stop early on purpose**: 6 MB or 3 seconds, whichever comes first, so a fast proxy
+  and a slow one are both measured inside the same window.
+
+### New
+- **The check runs in two phases and says where it is.** Reachability of all profiles at once
+  (four at a time), then - only if the speed test is on - one chain after another, because several
+  parallel downloads measure the access point and not the proxies. A spinner and "12 / 19" next to
+  the button, and below it the exact profile and proxy being measured right now.
+- **Every proxy of a profile is listed under it** in the result panel, ranked: connection, ping
+  with its spread, throughput, the test server used, or why that proxy did not measure.
+- **Fullscreen video can rotate the screen**, ignoring the system rotation lock while the video is
+  fullscreen and restoring what was asked before when it ends. Switch: settings on the profile
+  screen, on by default.
+
+### Changed
+- The stored snapshot and the sort-by-speed measurements keep the new stages (connection, ping,
+  jitter, throughput); the old "ttfb" numbers from 0.74 simply disappear rather than pretend to be
+  comparable.
+
 ## 0.74
 
 ### Fixed

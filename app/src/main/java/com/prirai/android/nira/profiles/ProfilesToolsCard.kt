@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,6 +22,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +42,8 @@ import com.prirai.android.nira.R
 import com.prirai.android.nira.browser.profile.BrowserProfile
 import com.prirai.android.nira.proxy.SpeedServers
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
@@ -70,6 +74,11 @@ internal fun ProfilesCheckCard(
     var copied by remember { mutableStateOf(false) }
     var withSpeed by remember { mutableStateOf(SpeedServers.isEnabled(context)) }
     var servers by remember { mutableStateOf(SpeedServers.list(context)) }
+    // What is being probed right now and how far the run got: a check that stays silent for half a
+    // minute looks exactly like a check that is stuck, and the user cannot tell the two apart.
+    var status by remember { mutableStateOf<String?>(null) }
+    var done by remember { mutableIntStateOf(0) }
+    var total by remember { mutableIntStateOf(0) }
     // resolved here: onClick lambdas are not composable context
     val unreachableLabel = stringResource(R.string.np_tools_unreachable)
     val report = {
@@ -126,35 +135,71 @@ internal fun ProfilesCheckCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(
-                        checked = withSpeed,
-                        onCheckedChange = { on ->
-                            withSpeed = on
-                            servers = SpeedServers.list(context)
-                            scope.launch(Dispatchers.IO) { SpeedServers.setEnabled(context, on) }
-                        },
-                    )
-                    Text(
-                        stringResource(R.string.np_speed_switch),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(start = 6.dp),
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(
+                    checked = withSpeed,
+                    onCheckedChange = { on ->
+                        withSpeed = on
+                        scope.launch(Dispatchers.IO) { SpeedServers.setEnabled(context, on) }
+                    },
+                )
+                Text(
+                    stringResource(R.string.np_speed_switch),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     if (checking) return@Button
                     checking = true
                     results = emptyMap()
-                    // read again: the user may have edited the list in settings since this opened
-                    val probes = if (withSpeed) SpeedServers.list(context).also { servers = it } else emptyList()
+                    status = null
+                    done = 0
                     scope.launch {
+                        val ordered = profiles.sortedBy { it.name.lowercase() }
+                        // read again: the list may have been edited in settings since this opened
+                        val probes = withContext(Dispatchers.IO) { SpeedServers.list(context) }
+                        servers = probes
+                        val fallback = SpeedServers.FALLBACK
                         val out = LinkedHashMap<String, ProfileNetResult>()
-                        profiles.sortedBy { it.name.lowercase() }.forEach { p ->
-                            // one chain at a time: parallel probes would race the same proxy
-                            out[p.id] = withContext(Dispatchers.IO) { ProfilesQuickCheck.probe(p, probes.isNotEmpty(), probes) }
+                        total = ordered.size + if (withSpeed) ordered.sumOf { it.proxies.size.coerceAtLeast(1) } else 0
+                        // 1. reachability of every profile at once: one yes/no per chain, and the
+                        // chains are independent, so waiting for them in turn buys nothing
+                        status = context.getString(R.string.np_tools_reaching)
+                        ordered.chunked(REACH_PARALLELITY).forEach { group ->
+                            val settled = coroutineScope {
+                                group.map { p -> async(Dispatchers.IO) { p.id to ProfilesQuickCheck.reachability(p) } }.awaitAll()
+                            }
+                            settled.forEach { (id, r) -> out[id] = r }
+                            done += settled.size
                             results = out.toMap()
                             onResults(results)
+                        }
+                        // 2. speed, strictly one chain at a time: several downloads at once measure
+                        // the access point rather than the proxies, and the proxies of one profile
+                        // share a chain anyway
+                        if (withSpeed) {
+                            ordered.forEach { p ->
+                                val base = out[p.id]
+                                done += 1
+                                if (base == null) return@forEach
+                                if (!base.reachable && p.proxies.isNotEmpty()) return@forEach
+                                val rows = ArrayList<ProxySpeed>(p.proxies.size)
+                                if (p.proxies.isEmpty()) {
+                                    status = context.getString(R.string.np_tools_measuring_direct, p.name)
+                                    rows += withContext(Dispatchers.IO) { ProfilesQuickCheck.measureDirect(probes, fallback) }
+                                } else {
+                                    p.proxies.forEach { entry ->
+                                        status = context.getString(R.string.np_tools_measuring, p.name, entry.displayName)
+                                        rows += withContext(Dispatchers.IO) { ProfilesQuickCheck.measureProxy(entry, probes, fallback) }
+                                        done += 1
+                                    }
+                                }
+                                out[p.id] = ProfilesQuickCheck.withSpeed(base, p, rows)
+                                results = out.toMap()
+                                onResults(results)
+                            }
                         }
                         val at = System.currentTimeMillis()
                         checkedAt = at
@@ -166,11 +211,16 @@ internal fun ProfilesCheckCard(
                             ProfilesCheckStore.setCollapsed(context, false)
                             ProxySpeedStore.remember(context, ProfilesQuickCheck.measurements(finished, at))
                         }
+                        status = null
                         collapsed = false
                         checking = false
                     }
                 }) {
                     Text(if (checking) stringResource(R.string.np_tools_checking) else stringResource(R.string.np_tools_check))
+                }
+                if (checking) {
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
+                    Text("$done / $total", style = MaterialTheme.typography.labelMedium)
                 }
                 if (results.isNotEmpty() && !collapsed) {
                     TextButton(onClick = {
@@ -184,18 +234,25 @@ internal fun ProfilesCheckCard(
                     }
                 }
             }
+            status?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             if (copied) {
                 Text(stringResource(R.string.np_chk_diag_copied), style = MaterialTheme.typography.labelSmall)
             }
-            if (withSpeed && servers.isEmpty()) {
+            if (withSpeed) {
                 Text(
-                    stringResource(R.string.np_speed_no_servers),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            } else if (withSpeed) {
-                Text(
-                    stringResource(R.string.np_speed_hint, servers.size),
+                    if (servers.isEmpty()) {
+                        stringResource(R.string.np_speed_only_fallback)
+                    } else {
+                        stringResource(R.string.np_speed_hint, servers.size)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -212,27 +269,50 @@ internal fun ProfilesCheckCard(
                     val r = results[p.id] ?: return@forEach
                     Row(verticalAlignment = Alignment.Top) {
                         Text(
-                            if (r.reachable) "✓" else "✗",
+                            if (r.reachable) "\u2713" else "\u2717",
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (r.reachable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         )
                         Column(modifier = Modifier.padding(start = 8.dp)) {
                             Text(p.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // ping and the GEO lookup time are different numbers: only the first is
+                            // comparable with a speed test on the PC, so the second says so itself
+                            val latency = when {
+                                r.pingMs > 0 -> "${r.pingMs} ms" + (if (r.jitterMs > 0) "\u00b1${r.jitterMs}" else "")
+                                r.millis > 0 -> "${r.millis} ms geo"
+                                else -> ""
+                            }
                             val detail = if (r.reachable) {
                                 listOf(
                                     r.exitIp,
                                     listOf(r.country, r.city).filter { it.isNotBlank() }.joinToString(", "),
-                                    if (r.millis > 0) "${r.millis} ms" else "",
+                                    latency,
                                     if (r.downloadMbps > 0) String.format("%.1f Mbit/s", r.downloadMbps) else "",
-                                ).filter { it.isNotBlank() }.joinToString(" · ")
+                                ).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
                             } else {
                                 r.error.ifBlank { "" }
                             }
                             Text(
-                                "${r.via} · $detail",
+                                "${r.via} \u00b7 $detail",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            r.proxies.sortedBy { it.rank }.forEach { row ->
+                                val line = if (row.reachable) {
+                                    listOf(row.renderMetrics(), row.error).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
+                                } else {
+                                    row.error.ifBlank { unreachableLabel }
+                                }
+                                Text(
+                                    "      " + row.label + ": " + line,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (row.reachable && row.pingMs > 0) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -243,7 +323,7 @@ internal fun ProfilesCheckCard(
                     stringResource(
                         R.string.np_tools_checked_at,
                         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(checkedAt)),
-                    ) + if (stale) " · ${stringResource(R.string.np_tools_stale)}" else "",
+                    ) + if (stale) " \u00b7 ${stringResource(R.string.np_tools_stale)}" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (stale) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline,
                 )
@@ -251,6 +331,9 @@ internal fun ProfilesCheckCard(
         }
     }
 }
+
+/** How many profiles answer the reachability question at the same time. */
+private const val REACH_PARALLELITY = 4
 
 /**
  * The update block: installed build, whether a newer one exists, and the way to the releases page.

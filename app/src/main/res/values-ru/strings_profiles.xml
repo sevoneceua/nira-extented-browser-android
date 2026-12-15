@@ -96,6 +96,12 @@
     <string name="np_tools_never">Ещё не проверял</string>
     <string name="np_tools_unreachable">недоступен</string>
     <string name="np_tools_checked_at">Проверено %1$s</string>
+    <string name="np_tools_reaching">Проверяем интернет и выходной GEO через каждый профиль</string>
+    <string name="np_tools_measuring">%1$s · %2$s</string>
+    <string name="np_tools_measuring_direct">%1$s · прямое подключение</string>
+    <string name="np_speed_only_fallback">Список серверов пуст: мерить будем только Cloudflare</string>
+    <string name="np_rotate_fullscreen">Поворачивать экран для полноэкранного видео</string>
+    <string name="np_rotate_fullscreen_hint">В полноэкранном видео игнорирует системный блок поворота</string>
     <string name="np_speed_switch">Замер скорости</string>
     <string name="np_speed_hint">Тестовых серверов: %1$d. Каждый прокси каждого профиля замеряется, несколько секунд на прокси</string>
     <string name="np_speed_no_servers">Замер включён, но тестовых серверов нет - добавь их в настройках</string>

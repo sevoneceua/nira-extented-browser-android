@@ -45,6 +45,7 @@ internal fun SettingsDialog(onClose: () -> Unit) {
     var cache by remember { mutableIntStateOf(AppSettings.cacheMb(context)) }
     var usedMb by remember { mutableStateOf<Long?>(null) }
     var speedOn by remember { mutableStateOf(SpeedServers.isEnabled(context)) }
+    var rotateOn by remember { mutableStateOf(AppSettings.fullscreenRotate(context)) }
     var servers by remember { mutableStateOf(SpeedServers.text(context)) }
     LaunchedEffect(Unit) {
         usedMb = withContext(Dispatchers.IO) { File(context.filesDir, "profiles").walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1_048_576 }
@@ -54,6 +55,27 @@ internal fun SettingsDialog(onClose: () -> Unit) {
         title = { Text(stringResource(R.string.np_settings_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        rotateOn = !rotateOn
+                        AppSettings.setFullscreenRotate(context, rotateOn)
+                    }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Switch(checked = rotateOn, onCheckedChange = {
+                        rotateOn = it
+                        AppSettings.setFullscreenRotate(context, it)
+                    })
+                    Text(
+                        stringResource(R.string.np_rotate_fullscreen),
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+                Text(
+                    stringResource(R.string.np_rotate_fullscreen_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
                     stringResource(R.string.np_speed_servers_title),
                     style = MaterialTheme.typography.titleSmall,

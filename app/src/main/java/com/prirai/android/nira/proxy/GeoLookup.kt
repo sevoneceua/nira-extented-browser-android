@@ -19,7 +19,8 @@ data class GeoInfo(
  * tunnel. First ip-api.com (full data); if that fails Cloudflare's trace (IP + country only).
  */
 object GeoLookup {
-    private const val TIMEOUT_MS = 8000
+    /** Kept short on purpose: a slow GEO endpoint must not pass itself on as the proxy's latency. */
+    private const val TIMEOUT_MS = 3000
 
     fun lookup(open: (host: String, port: Int) -> Tunnel): GeoInfo? =
         fromIpApi(open) ?: fromCloudflare(open)

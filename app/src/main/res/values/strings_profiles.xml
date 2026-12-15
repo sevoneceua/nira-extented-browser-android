@@ -96,6 +96,12 @@
     <string name="np_tools_never">Not checked yet</string>
     <string name="np_tools_unreachable">unreachable</string>
     <string name="np_tools_checked_at">Checked %1$s</string>
+    <string name="np_tools_reaching">Checking internet and exit geo through every profile</string>
+    <string name="np_tools_measuring">%1$s · %2$s</string>
+    <string name="np_tools_measuring_direct">%1$s · direct connection</string>
+    <string name="np_speed_only_fallback">The server list is empty: only the Cloudflare endpoint will be measured</string>
+    <string name="np_rotate_fullscreen">Rotate the screen for fullscreen video</string>
+    <string name="np_rotate_fullscreen_hint">Ignores the system rotation lock while a video is in fullscreen</string>
     <string name="np_speed_switch">Speed test</string>
     <string name="np_speed_hint">%1$d test servers: every proxy of every profile is measured, a few seconds each</string>
     <string name="np_speed_no_servers">Speed test is on but no test server is configured - open Settings</string>

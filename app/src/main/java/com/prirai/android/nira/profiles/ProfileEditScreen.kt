@@ -291,11 +291,8 @@ internal fun ProfileEditScreen(
                     proxies.clear()
                     proxies.addAll(sorted)
                     val top = measured[sorted.first().id]
-                    speedNote = if (top != null && top.downloadMbps > 0) {
-                        context.getString(R.string.np_speed_sort_done, String.format("%.1f", top.downloadMbps))
-                    } else {
-                        context.getString(R.string.np_speed_sort_done_ms, top?.ttfbMs ?: 0)
-                    }
+                    speedNote = top?.render()?.takeIf { it.isNotBlank() }
+                        ?: context.getString(R.string.np_speed_sort_none)
                 }) {
                     Icon(Icons.Default.Refresh, contentDescription = null)
                     Text(stringResource(R.string.np_speed_sort), modifier = Modifier.padding(start = 8.dp))

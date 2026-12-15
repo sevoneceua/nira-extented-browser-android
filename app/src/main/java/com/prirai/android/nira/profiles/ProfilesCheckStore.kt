@@ -39,8 +39,12 @@ internal object ProfilesCheckStore {
                     city = e.optString("city"),
                     via = e.optString("via"),
                     millis = e.optLong("millis"),
-                    error = e.optString("error"),
+                    pingMs = e.optLong("ping"),
+                    jitterMs = e.optLong("jitter"),
+                    geoMs = e.optLong("geo"),
                     downloadMbps = e.optDouble("mbps", 0.0),
+                    server = e.optString("server"),
+                    error = e.optString("error"),
                     proxies = e.optJSONArray("proxies").let { arr ->
                         if (arr == null) emptyList() else (0 until arr.length()).map { i ->
                             val row = arr.optJSONObject(i) ?: return@map null
@@ -48,7 +52,9 @@ internal object ProfilesCheckStore {
                                 id = row.optString("id"),
                                 label = row.optString("label"),
                                 reachable = row.optBoolean("reachable"),
-                                ttfbMs = row.optLong("ttfb"),
+                                connectMs = row.optLong("connect"),
+                                pingMs = row.optLong("ping"),
+                                jitterMs = row.optLong("jitter"),
                                 downloadMbps = row.optDouble("mbps", 0.0),
                                 server = row.optString("server"),
                                 country = row.optString("country"),
@@ -77,7 +83,11 @@ internal object ProfilesCheckStore {
                     .put("via", r.via)
                     .put("millis", r.millis)
                     .put("error", r.error)
+                    .put("ping", r.pingMs)
+                    .put("jitter", r.jitterMs)
+                    .put("geo", r.geoMs)
                     .put("mbps", r.downloadMbps)
+                    .put("server", r.server)
                     .put(
                         "proxies",
                         org.json.JSONArray().apply {
@@ -87,7 +97,9 @@ internal object ProfilesCheckStore {
                                         .put("id", row.id)
                                         .put("label", row.label)
                                         .put("reachable", row.reachable)
-                                        .put("ttfb", row.ttfbMs)
+                                        .put("connect", row.connectMs)
+                                        .put("ping", row.pingMs)
+                                        .put("jitter", row.jitterMs)
                                         .put("mbps", row.downloadMbps)
                                         .put("server", row.server)
                                         .put("country", row.country)
