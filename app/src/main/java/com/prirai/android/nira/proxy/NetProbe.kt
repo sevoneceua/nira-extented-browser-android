@@ -104,7 +104,7 @@ object NetProbe {
         servers: List<SpeedServer>,
         fallback: SpeedServer,
     ): NetMeasurement {
-        val attempts = (fallback + servers.take(3)).distinctBy { it.base }
+        val attempts = (listOf(fallback) + servers.take(3)).distinctBy { it.base }
         val notes = ArrayList<String>(attempts.size)
         for (server in attempts) {
             val target = Target.of(server.base)
@@ -195,7 +195,6 @@ object NetProbe {
         override fun getInputStream(): InputStream = tunnel.input
         override fun getOutputStream(): OutputStream = tunnel.output
         override fun connect(endpoint: SocketAddress?, timeout: Int) {}
-        override fun connect(address: String?, port: Int) {}
         override fun bind(localpoint: SocketAddress?) {}
         override fun isConnected(): Boolean = true
         override fun isBound(): Boolean = true
