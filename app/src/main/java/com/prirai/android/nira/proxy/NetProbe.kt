@@ -187,7 +187,7 @@ object NetProbe {
      * TLS stack actually calls are given a sane answer; the rest are inert rather than inherited
      * from an unconnected [Socket], which would throw.
      */
-    private class StreamTunnelSocket(private val tunnel: Tunnel, host: String, private val port: Int) : Socket() {
+    private class StreamTunnelSocket(private val tunnel: Tunnel, host: String, private val remotePort: Int) : Socket() {
         private val address: InetAddress? = runCatching { InetAddress.getByName(host) }.getOrNull()
         private var closed = false
         private var readTimeout = STAGE_TIMEOUT_MS
@@ -204,7 +204,7 @@ object NetProbe {
         override fun isOutputShutdown(): Boolean = false
         override fun getInetAddress(): InetAddress = address ?: super.getInetAddress()
         override fun getLocalAddress(): InetAddress = address ?: super.getLocalAddress()
-        override fun getRemoteSocketAddress(): SocketAddress? = address?.let { InetSocketAddress(it, port) }
+        override fun getRemoteSocketAddress(): SocketAddress? = address?.let { InetSocketAddress(it, remotePort) }
         override fun getLocalSocketAddress(): SocketAddress? = getRemoteSocketAddress()
         override fun setSoTimeout(timeoutMillis: Int) {
             readTimeout = timeoutMillis

@@ -99,8 +99,8 @@
     <string name="np_tools_never">Ещё не проверял</string>
     <string name="np_tools_unreachable">недоступен</string>
     <string name="np_tools_checked_at">Проверено %1$s</string>
-    <string name="%s">%s</string>
-    <string name="%s">%s</string>
+    <string name="np_chk_row_notmeasured">работает, но тестовый сервер не ответил %1$s</string>
+    <string name="np_chk_row_waiting">замер скорости ещё не прошёл</string>
     <string name="np_tools_reaching">Проверяем интернет и выходной GEO через каждый профиль</string>
     <string name="np_tools_measuring">%1$s · %2$s</string>
     <string name="np_tools_measuring_direct">%1$s · прямое подключение</string>

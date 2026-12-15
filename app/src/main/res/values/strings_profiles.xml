@@ -99,8 +99,8 @@
     <string name="np_tools_never">Not checked yet</string>
     <string name="np_tools_unreachable">unreachable</string>
     <string name="np_tools_checked_at">Checked %1$s</string>
-    <string name="%s">%s</string>
-    <string name="%s">%s</string>
+    <string name="np_chk_row_notmeasured">working, but the test point did not answer %1$s</string>
+    <string name="np_chk_row_waiting">speed test for this profile has not run yet</string>
     <string name="np_tools_reaching">Checking internet and exit geo through every profile</string>
     <string name="np_tools_measuring">%1$s · %2$s</string>
     <string name="np_tools_measuring_direct">%1$s · direct connection</string>
