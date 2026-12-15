@@ -368,7 +368,7 @@ object NetProbe {
 
     /** "Read error: ssl=0xb4000078945fec08: Failure in SSL library, usually a protocol" -> "tls handshake rejected" */
     private fun clean(text: String): String {
-        val noPointer = text.replace(Regex("ssl=0x[0-9a-fA-F]+:?\s*"), "")
+        val noPointer = text.replace(Regex("ssl=0x[0-9a-fA-F]+:\\s*"), "")
         return (if (noPointer.contains("Failure in SSL library")) "tls handshake rejected" else noPointer).take(70)
     }
 

@@ -14,7 +14,6 @@ workflow uses it as the GitHub Release description and fails if it is missing.
     leading slash - **400**. Every server in the list answered the same way through every proxy, so
     the report was full of http codes and no measurement. Paths are now joined with exactly one
     slash and always a leading one.
-  - TLS was put on the *socket* under the tunnel.
   - TLS was put on the *socket* under the tunnel. For Socks and HTTP-connect that is the same pipe,
     so those measured; for shadowsocks and xray the tunnel is already encrypted by its own layer,
     so raw TLS bytes went into a ciphertext pipe and the peer hung up - every proxy of such a
