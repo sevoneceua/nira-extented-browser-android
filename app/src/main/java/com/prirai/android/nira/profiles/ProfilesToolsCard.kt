@@ -20,6 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
+import android.os.Build
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -373,25 +375,63 @@ internal fun ProfilesUpdatesCard(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            val cacheMark = stringResource(R.string.np_tools_update_cached)
             when (val u = update) {
                 null -> Text(stringResource(R.string.np_tools_update_checking), style = MaterialTheme.typography.bodySmall)
                 is ReleaseProbe.Outcome.Current -> Text(
-                    stringResource(R.string.np_tools_update_current, BuildConfig.VERSION_NAME),
+                    stringResource(R.string.np_tools_update_current, BuildConfig.VERSION_NAME) +
+                        if (u.cached) cacheMark else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
-                is ReleaseProbe.Outcome.Newer -> Text(
-                    stringResource(R.string.np_tools_update_newer, u.info.version),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                is ReleaseProbe.Outcome.Newer -> {
+                    Text(
+                        stringResource(R.string.np_tools_update_newer, u.info.version) +
+                            if (u.cached) cacheMark else "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    // "newer" and "installable" are not the same thing: the workflow attaches the
+                    // APKs after publishing, and an ABI we do not build for has no file at all
+                    if (u.info.uploading) {
+                        Text(
+                            stringResource(R.string.np_tools_update_uploading),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    } else if (u.info.missingAbi) {
+                        Text(
+                            stringResource(
+                                R.string.np_tools_update_missing_abi,
+                                Build.SUPPORTED_ABIS.firstOrNull() ?: "?",
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (u.info.sizeBytes > 0) {
+                        Text(
+                            String.format("%.0f MB", u.info.sizeBytes / 1048576.0),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
 
-                is ReleaseProbe.Outcome.Error -> Text(
-                    stringResource(R.string.np_tools_update_error, u.reason),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                is ReleaseProbe.Outcome.Error -> {
+                    Text(
+                        stringResource(R.string.np_tools_update_error, u.reason),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                    if (u.hint.isNotBlank()) {
+                        Text(
+                            u.hint,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TextButton(onClick = { scope.launch { update = ReleaseProbe.check(context) } }) {

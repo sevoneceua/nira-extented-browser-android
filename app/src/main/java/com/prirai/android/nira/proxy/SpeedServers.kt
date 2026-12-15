@@ -17,16 +17,16 @@ object SpeedServers {
     private const val KEY_ENABLED = "enabled"
 
     /**
-     * Taken from the official server-list.json of the LibreSpeed project (December 2026). Kept
-     * deliberately short: these are candidates, not a promise, which is why the list is editable.
-     */
-    /**
      * Cloudflare's own speed endpoints, the ones its browser test uses. Not a LibreSpeed instance,
      * and that is the point: when the whole list above is dead or blocked, ping and download still
      * get measured somewhere, and that somewhere is the same service a user can compare against.
      */
     val FALLBACK = SpeedServer("Cloudflare", "https://speed.cloudflare.com", "__down?bytes=0", "__down?bytes=6000000")
 
+    /**
+     * Taken from the official server-list.json of the LibreSpeed project (December 2026). Kept
+     * deliberately short: these are candidates, not a promise, which is why the list is editable.
+     */
     val BUILT_IN = listOf(
         SpeedServer("Amsterdam \u00b7 Clouvider", "https://ams.speedtest.clouvider.net/backend"),
         SpeedServer("Frankfurt \u00b7 Clouvider", "https://fra.speedtest.clouvider.net/backend"),

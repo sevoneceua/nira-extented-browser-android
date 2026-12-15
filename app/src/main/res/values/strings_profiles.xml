@@ -85,6 +85,9 @@
     <string name="np_tools_updates">Updates</string>
     <string name="np_tools_update_checking">Checking…</string>
     <string name="np_tools_update_current">Installed version %1$s is current</string>
+    <string name="np_tools_update_cached">" · from the last read"</string>
+    <string name="np_tools_update_uploading">the files are still being attached to the release, try again in a minute</string>
+    <string name="np_tools_update_missing_abi">no build for this processor (%1$s)</string>
     <string name="np_tools_update_newer">New version available: %1$s</string>
     <string name="np_tools_update_error">Update check failed: %1$s</string>
     <string name="np_tools_update_again">Check again</string>

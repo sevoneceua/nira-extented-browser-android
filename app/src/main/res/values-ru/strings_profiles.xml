@@ -85,6 +85,9 @@
     <string name="np_tools_updates">Обновления</string>
     <string name="np_tools_update_checking">Проверяю…</string>
     <string name="np_tools_update_current">Установлена актуальная версия %1$s</string>
+    <string name="np_tools_update_cached">" · по последнему чтению"</string>
+    <string name="np_tools_update_uploading">файлы ещё прикрепляются к релизу, попробуйте через минуту</string>
+    <string name="np_tools_update_missing_abi">нет сборки под этот процессор (%1$s)</string>
     <string name="np_tools_update_newer">Доступна новая версия: %1$s</string>
     <string name="np_tools_update_error">Не удалось проверить обновления: %1$s</string>
     <string name="np_tools_update_again">Проверить ещё раз</string>

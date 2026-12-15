@@ -51,7 +51,10 @@ internal object UpdateChecker {
         channel: UpdateChannel = UpdateChannel.STABLE,
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         if (BuildConfig.DEBUG) {
-            return@withContext UpdateCheckResult.UpToDate
+            // The release APK is signed with a different key, so an install would always fail on a
+            // debug build and the check is skipped. Reporting that as "up to date" makes a dev build
+            // look like a phone that cannot see new versions; say what happened instead.
+            return@withContext UpdateCheckResult.Error("self-update is off in a debug build")
         }
         checkInternal(context, channel)
     }
