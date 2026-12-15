@@ -188,7 +188,7 @@ object ProfilesQuickCheck {
     }
 
     /** Proxy ids measured by the last run, newest values only, for [ProxySpeedStore]. */
-    fun measurements(results: Map<String, ProfileNetResult>, at: Long = System.currentTimeMillis()): Map<String, ProxySpeedStore.Entry> =
+    internal fun measurements(results: Map<String, ProfileNetResult>, at: Long = System.currentTimeMillis()): Map<String, ProxySpeedStore.Entry> =
         results.values.flatMap { it.proxies }.filter { it.reachable }.associate { row ->
             row.id to ProxySpeedStore.Entry(
                 ttfbMs = row.ttfbMs,

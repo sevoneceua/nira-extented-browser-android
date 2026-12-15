@@ -97,6 +97,7 @@ internal fun SettingsDialog(onClose: () -> Unit) {
                 Text(
                     stringResource(R.string.np_settings_cache),
                     style = MaterialTheme.typography.titleSmall,
+                )
                 AppSettings.CACHE_OPTIONS_MB.forEach { mb ->
                     Row(
                         modifier = Modifier.fillMaxWidth().clickable { cache = mb; AppSettings.setCacheMb(context, mb) }.padding(vertical = 4.dp),

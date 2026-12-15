@@ -2,6 +2,7 @@ package com.prirai.android.nira.proxy
 
 import java.io.IOException
 import java.net.URI
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 /**
@@ -94,7 +95,7 @@ object SpeedProbe {
             repeat(PING_ROUNDS) { i ->
                 val start = System.nanoTime()
                 val head = request(t, target, "${server.pingPath}?ignore=${i}${System.nanoTime()}")
-                if (head !is Response.Headers) throw IOException(head.error ?: "ping failed")
+                if (head.error != null) throw IOException(head.error)
                 total += System.nanoTime() - start
                 rounds++
                 drain(t, head)
@@ -114,19 +115,17 @@ object SpeedProbe {
 
     private fun tls(t: Tunnel, target: Target): Tunnel {
         val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-        val ssl = factory.createSocket(t.socket, target.host, target.port, true)
+        val ssl = factory.createSocket(t.socket, target.host, target.port, true) as SSLSocket
         ssl.soTimeout = READ_MS
         ssl.startHandshake()
         return Tunnel(ssl.getInputStream(), ssl.getOutputStream(), ssl)
     }
 
-    private sealed interface Response {
-        data class Headers(val length: Long, val chunked: Boolean) : Response
-        data class Error(val error: String) : Response
-    }
+    /** One response head: the fields that matter for counting bytes, or the reason it failed. */
+    private class Head(val length: Long = 0, val chunked: Boolean = false, val error: String? = null)
 
     /** Sends one GET on the live connection and reads only its headers. */
-    private fun request(t: Tunnel, target: Target, path: String): Response {
+    private fun request(t: Tunnel, target: Target, path: String): Head {
         val get = "GET ${target.prefix}$path HTTP/1.1\r\nHost: ${target.host}\r\nUser-Agent: NiraEx/1.0\r\nAccept: */*\r\n\r\n"
         t.output.write(get.toByteArray())
         t.output.flush()
@@ -134,21 +133,21 @@ object SpeedProbe {
         val buf = ByteArray(1)
         while (head.length < HEADER_LIMIT) {
             val read = t.input.read(buf)
-            if (read < 0) return Response.Error("closed")
+            if (read < 0) return Head(error = "closed")
             if (read == 0) continue
             head.append(buf[0].toInt().toChar())
             if (head.endsWith("\r\n\r\n")) break
         }
         val text = head.toString()
-        if (!text.startsWith("HTTP/1.")) return Response.Error("not http")
+        if (!text.startsWith("HTTP/1.")) return Head(error = "not http")
         val status = text.lineSequence().first().split(" ").getOrNull(1)?.toIntOrNull() ?: 0
-        if (status !in 200..299) return Response.Error("http $status")
+        if (status !in 200..299) return Head(error = "http $status")
         val lower = text.lowercase()
         val length = Regex("content-length:\\s*(\\d+)").find(lower)?.groupValues?.get(1)?.toLongOrNull() ?: -1L
-        return Response.Headers(length, lower.contains("transfer-encoding: chunked"))
+        return Head(length, lower.contains("transfer-encoding: chunked"))
     }
 
-    private fun drain(t: Tunnel, head: Response.Headers) {
+    private fun drain(t: Tunnel, head: Head) {
         if (head.chunked) {
             // The ping endpoint is tiny: read until the chunked terminator shows up.
             val buf = ByteArray(4096)
@@ -174,7 +173,7 @@ object SpeedProbe {
     private fun download(t: Tunnel, target: Target, server: SpeedServer): Pair<Long, Long> {
         val start = System.currentTimeMillis()
         val head = request(t, target, "${server.downloadPath}?ignore=${System.nanoTime()}&size=25000000")
-        if (head !is Response.Headers) return 0L to 0L
+        if (head.error != null) return 0L to 0L
         val buf = ByteArray(64 * 1024)
         var bytes = 0L
         if (head.chunked) {
