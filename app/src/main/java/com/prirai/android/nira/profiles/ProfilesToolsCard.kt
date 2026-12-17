@@ -56,6 +56,24 @@ import java.util.Date
 /** The list rows and the check panel share one amber: pale enough to stay a background. */
 internal fun niraAccentSurface(base: Color) = lerp(base, Color(0xFFFFC107), 0.16f)
 
+/** What the update card says about the installed build; its background follows it. */
+internal enum class UpdateTone { Unknown, Current, Outdated, Critical }
+
+internal fun updateTone(outcome: ReleaseProbe.Outcome?): UpdateTone = when (outcome) {
+    is ReleaseProbe.Outcome.Current -> UpdateTone.Current
+    is ReleaseProbe.Outcome.Newer -> if (outcome.info.critical) UpdateTone.Critical else UpdateTone.Outdated
+    // still checking, or no answer: say nothing with colour rather than something wrong
+    is ReleaseProbe.Outcome.Error, null -> UpdateTone.Unknown
+}
+
+/** Light green = up to date, light amber = outdated, light red = critical; the same 16 % tint. */
+internal fun updateSurface(base: Color, tone: UpdateTone): Color = when (tone) {
+    UpdateTone.Current -> lerp(base, Color(0xFF4CAF50), 0.16f)
+    UpdateTone.Outdated -> niraAccentSurface(base)
+    UpdateTone.Critical -> lerp(base, Color(0xFFE53935), 0.16f)
+    UpdateTone.Unknown -> base
+}
+
 /**
  * The check of every profile from the profile list: internet through its own chain and the exit
  * geo, without opening a single one. The last run is kept on disk, so leaving for a profile and
@@ -367,7 +385,7 @@ internal fun ProfilesUpdatesCard(modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth().padding(vertical = 4.dp),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(
-            containerColor = niraAccentSurface(MaterialTheme.colorScheme.surface),
+            containerColor = updateSurface(MaterialTheme.colorScheme.surface, updateTone(update)),
         ),
     ) {
         Column(

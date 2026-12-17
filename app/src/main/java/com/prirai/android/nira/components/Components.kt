@@ -392,6 +392,9 @@ open class Components(private val applicationContext: Context) {
                             ),
                         ),
                         ReaderViewMiddleware(),
+                        // MUST stay before ThumbnailsMiddleware: it drops engine screenshots that
+                        // would be filed under the start page (another tab's picture)
+                        com.prirai.android.nira.browser.tabs.StartPageThumbnailGuardMiddleware(),
                         ThumbnailsMiddleware(thumbnailStorage),
                         FaviconMiddleware(faviconCache),
                         UndoMiddleware(),

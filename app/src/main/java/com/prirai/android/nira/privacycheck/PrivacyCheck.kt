@@ -370,13 +370,12 @@ object PrivacyCheck {
         val sw = sections.optJSONObject("Software") ?: JSONObject()
         val hw = sections.optJSONObject("Hardware") ?: JSONObject()
         fun str(o: JSONObject, k: String) = o.optString(k, "")
-        fun bare(v: String) = v.replace(Regex("\\(.*?\\)"), "").trim()
         val rows = ArrayList<CheckRow>()
         fun add(titleRes: Int, value: String, status: CheckStatus, note: String = "") =
             rows.add(CheckRow(context.getString(titleRes), value.ifBlank { "—" }, status, note))
         val no = Regex("^no$", RegexOption.IGNORE_CASE)
 
-        add(R.string.np_chk_ip, "${str(s, "ip")} — ${str(s, "place")}", CheckStatus.INFO)
+        add(R.string.np_chk_ip, CheckRules.joinParts(" — ", str(s, "ip"), str(s, "place")), CheckStatus.INFO)
         // does BrowserScan see the same IP as our own lookup through the proxy chain?
         val ours = ProfileRuntime.lastKnownExitIp
         if (ours != null && str(s, "ip").isNotBlank()) {
@@ -395,8 +394,8 @@ object PrivacyCheck {
             if (proxyFlagged && !viaProxy) CheckStatus.WARN else CheckStatus.OK,
             if (proxyFlagged && viaProxy) context.getString(R.string.np_chk_proxy_expected) else "",
         )
-        val webrtc = bare(str(ip, "WebRTC"))
-        val webrtcOk = webrtc.isEmpty() || webrtc == str(s, "ip")
+        // "disabled" is the goal, not a leak; only a different address is
+        val webrtcOk = CheckRules.webrtcOk(str(ip, "WebRTC"), str(s, "ip"))
         add(R.string.np_chk_webrtc, str(ip, "WebRTC").ifBlank { "—" }, if (webrtcOk) CheckStatus.OK else CheckStatus.BAD,
             if (webrtcOk) "" else context.getString(R.string.np_chk_webrtc_note))
         val dns = str(s, "DNS Leak")
@@ -404,14 +403,15 @@ object PrivacyCheck {
         add(R.string.np_chk_dns, dns, CheckStatus.INFO, context.getString(R.string.np_chk_dns_note, 1 + more))
         val tzIp = str(s, "IP Time Zone")
         val tzBrowser = str(sw, "Time Zone")
-        val tzOk = tzIp.isNotBlank() && tzBrowser.contains(tzIp)
-        add(R.string.np_chk_timezone, "$tzIp / $tzBrowser", if (tzOk) CheckStatus.OK else CheckStatus.BAD,
-            if (tzOk) "" else context.getString(R.string.np_chk_timezone_note))
-        add(R.string.np_chk_language, "${str(s, "language")} (${str(sw, "Languages")})", CheckStatus.INFO)
-        add(R.string.np_chk_browser, "${str(s, "Browser")}, ${str(s, "Platform")}", CheckStatus.INFO)
-        add(R.string.np_chk_screen, "${str(hw, "Screen Resolution")}, ${str(hw, "Touch Support")}", CheckStatus.INFO)
+        val tzStatus = CheckRules.timezoneStatus(tzIp, tzBrowser)
+        add(R.string.np_chk_timezone, CheckRules.joinParts(" / ", tzIp, tzBrowser), tzStatus,
+            if (tzStatus == CheckStatus.BAD) context.getString(R.string.np_chk_timezone_note) else "")
+        val langs = str(sw, "Languages")
+        add(R.string.np_chk_language, str(s, "language").let { l -> if (langs.isBlank()) l else "$l ($langs)" }, CheckStatus.INFO)
+        add(R.string.np_chk_browser, CheckRules.joinParts(", ", str(s, "Browser"), str(s, "Platform")), CheckStatus.INFO)
+        add(R.string.np_chk_screen, CheckRules.joinParts(", ", str(hw, "Screen Resolution"), str(hw, "Touch Support")), CheckStatus.INFO)
         add(R.string.np_chk_gpu, str(hw, "Unmasked Renderer"), CheckStatus.INFO)
-        add(R.string.np_chk_bot, str(s, "Bot Detection"), if (no.matches(str(s, "Bot Detection"))) CheckStatus.OK else CheckStatus.BAD)
+        add(R.string.np_chk_bot, str(s, "Bot Detection"), CheckRules.botStatus(str(s, "Bot Detection")))
         val a = str(s, "authenticity").filter { it.isDigit() }.toIntOrNull()
         add(R.string.np_chk_authenticity, str(s, "authenticity"),
             when {

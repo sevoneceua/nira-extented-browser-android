@@ -3,6 +3,37 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.8
+
+### Added
+- **The update card on the profile list shows its state by colour.** Light green when the installed
+  version is the current one, light amber when a newer release exists (as before), neutral while
+  the check runs or when it got no answer (a colour would claim something we do not know). The light
+  red state for a *critical* update is built in (`UpdateTone.Critical`, `ReleaseProbe.isCritical`)
+  but never triggers yet: what marks a release as critical is still to be decided.
+
+### Fixed
+- **The start page's thumbnail in the tab tray showed another tab.** The stock screenshot feature
+  files the engine view's picture under whichever tab is selected when the screenshot comes back.
+  The start page is native UI with no engine content, so the engine view still held the tab the
+  user came from, and that page became the start page's thumbnail. Screenshots filed under the
+  start page are now dropped (`StartPageThumbnailGuardMiddleware`, in front of the thumbnails
+  middleware); the start page's own picture is drawn from its native view and saved straight to
+  the thumbnail storage, also right before the tab tray opens, so a quick tap on the tab counter no
+  longer finds an old or foreign picture. The placeholder icon is no longer drawn on top of it.
+- **"Check my profile" failed after 90 seconds with `ip=0`.** BrowserScan shows `---.---.---.---`
+  until its own IP lookup answers, and through a slow proxy it may not. The script insisted on that
+  address, so a finished scan hung until the watchdog. The address is now also looked for near the
+  top of the page and in the "IP address" section, and when the page still has none after 30 s the
+  rest is delivered as a partial result with the IP row shown as "—". The title progress line now
+  also carries `vals=` (how many fields have a value) and, while the address is missing, the first
+  tokens of the page head.
+- **False red marks in the check result.** `WebRTC: disabled` was reported as "WebRTC shows an
+  address different from the IP" - disabled is the goal, only a *different address* is a leak
+  now. An unread "Bot Detection" row and a missing time zone are "not read" (info) instead of a
+  problem, and rows with nothing read show "—" instead of a bare ", ". Rules live in `CheckRules`
+  with unit tests.
+
 ## 0.79
 
 ### Fixed

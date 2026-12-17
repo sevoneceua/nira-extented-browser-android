@@ -98,7 +98,9 @@ fun ThumbnailImageView(
             modifier = Modifier.fillMaxSize()
         )
         
-        if (showPlaceholder || tab.content.url.startsWith("about:")) {
+        // the start page has a real picture of its own (drawn from its native view)
+        val hasOwnPicture = tab.content.url == "about:homepage"
+        if (!hasOwnPicture && (showPlaceholder || tab.content.url.startsWith("about:"))) {
             Icon(
                 imageVector = Icons.Default.Image,
                 contentDescription = null,

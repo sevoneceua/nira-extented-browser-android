@@ -24,6 +24,16 @@ function bsExtract(doc) {
   const ipIdx = head.findIndex(x => ipRe.test(x.t));
   if (ipIdx >= 0) { out.summary.ip = head[ipIdx].t; out.summary.place = (head[ipIdx + 1] || {}).t || ''; }
 
+  // The top block shows a placeholder ("---.---.---.---") until the page's own IP lookup answers,
+  // and the layout around it has moved before. So when the head has no address, look for one the
+  // way a person would: an address-shaped token near the top, then the "IP address" section's own
+  // "IP" field. A page whose lookup never answered still has none, and that is reported, not hidden.
+  if (!out.summary.ip) {
+    const v4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+    const near = tokens.slice(0, 80).find(x => v4.test(x.t));
+    if (near) out.summary.ip = near.t;
+  }
+
   const au = tokens.findIndex(x => /authenticity/i.test(x.t));
   if (au >= 0) out.summary.authenticity = (tokens[au + 1] || {}).t || '';
 
@@ -45,6 +55,13 @@ function bsExtract(doc) {
     if (label !== null) buf.push(x.t);
   }
   flush();
+  if (!out.summary.ip) {
+    const field = (out.sections['IP address'] || {})['IP'] || '';
+    const m = field.match(/(\d{1,3}(?:\.\d{1,3}){3})/);
+    if (m) out.summary.ip = m[1];
+  }
+  // what the top of the page looked like, for the diagnostics when the address is still missing
+  out.head = head.slice(0, 6).map(x => x.k + ':' + x.t.slice(0, 16));
   return out;
 }
 if (typeof module !== 'undefined') module.exports = bsExtract;

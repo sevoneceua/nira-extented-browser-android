@@ -13,6 +13,7 @@
   let tries = 0;
   let payload = null;
   let holds = 0;
+  const PARTIAL_AFTER = 30;
 
   function setTitle(t) {
     try { document.title = t; } catch (e) { /* ignore */ }
@@ -42,10 +43,20 @@
     const s = r.summary || {};
     const sec = r.sections || {};
     const names = Object.keys(sec);
-    setTitle(P0 + "sections=" + names.length + " ip=" + (s.ip ? 1 : 0) + " auth=" + (s.authenticity ? 1 : 0) + " [" + names.join("|").slice(0, 60) + "]");
+    let filled = 0;
+    for (const n of names) for (const k of Object.keys(sec[n])) if (sec[n][k]) filled++;
+    // sections that fill in on scrolling are asked for: harmless where the tab is visible
+    if (tries < 25) { try { window.scrollTo(0, (document.body.scrollHeight || 0) * ((tries % 5) / 5)); } catch (e) { /* ignore */ } }
+    setTitle(P0 + "sections=" + names.length + " ip=" + (s.ip ? 1 : 0) + " auth=" + (s.authenticity ? 1 : 0) + " vals=" + filled +
+      " [" + names.join("|").slice(0, 60) + "]" + (!s.ip && tries > 8 ? " head=" + (r.head || []).join("/").slice(0, 70) : ""));
 
-    const ready = s.ip && s.authenticity && sec["Software"] && sec["Hardware"] && sec["IP address"];
+    // The address is the one thing the page may never show (its own lookup can fail through a
+    // slow proxy) while everything else is there. Waiting for it forever turned a finished scan
+    // into a 90-second watchdog failure, so after PARTIAL_AFTER seconds the rest is delivered.
+    const core = s.authenticity && sec["Software"] && sec["Hardware"] && sec["IP address"];
+    const ready = core && (s.ip || tries >= PARTIAL_AFTER);
     if (!ready) return;
+    if (!s.ip) r.partial = ["ip"];
     const json = JSON.stringify(r);
     if (json === last) stable++; else { stable = 0; last = json; }
     if (stable >= 2) {

@@ -294,6 +294,8 @@ class ComposeHomeFragment : Fragment() {
             }
 
             override fun onTabCounterClicked() {
+                // the tray reads the picture from disk: draw it before the tray opens
+                captureHomeThumbnail()
                 val tabsBottomSheet =
                     com.prirai.android.nira.browser.tabs.TabsBottomSheetFragment.newInstance()
                 tabsBottomSheet.show(parentFragmentManager, com.prirai.android.nira.browser.tabs.TabsBottomSheetFragment.TAG)
@@ -405,6 +407,7 @@ class ComposeHomeFragment : Fragment() {
             }
 
             override fun onTabCountClicked() {
+                captureHomeThumbnail()
                 val tabsBottomSheet =
                     com.prirai.android.nira.browser.tabs.TabsBottomSheetFragment.newInstance()
                 tabsBottomSheet.show(
@@ -565,8 +568,12 @@ class ComposeHomeFragment : Fragment() {
             val h = (w.toFloat() * v.height / v.width).toInt().coerceAtLeast(1)
             val thumb = android.graphics.Bitmap.createScaledBitmap(full, w, h, true)
             full.recycle()
-            components.store.dispatch(
-                mozilla.components.browser.state.action.ContentAction.UpdateThumbnailAction(tab.id, thumb),
+            // Straight to the storage, not through the store: a store-dispatched thumbnail for the
+            // start page is dropped by StartPageThumbnailGuardMiddleware, because the engine
+            // screenshots that normally arrive that way show another tab.
+            components.thumbnailStorage.saveThumbnail(
+                mozilla.components.concept.base.images.ImageSaveRequest(tab.id, tab.content.private),
+                thumb,
             )
         } catch (_: Throwable) {
             // a missing thumbnail is cosmetic only

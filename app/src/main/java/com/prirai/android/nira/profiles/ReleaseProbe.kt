@@ -48,6 +48,8 @@ internal object ReleaseProbe {
         val uploading: Boolean = false,
         /** No asset for this device's ABI. */
         val missingAbi: Boolean = false,
+        /** The update is flagged critical: the update card turns light red (see [isCritical]). */
+        val critical: Boolean = false,
     )
 
     /** Result of one probe. [cached] means "this is what we last read from GitHub", not "brand new". */
@@ -78,6 +80,16 @@ internal object ReleaseProbe {
         }
         return false
     }
+
+    /**
+     * Is this release a critical update (the update card gets a light red background)?
+     *
+     * Deliberately always false for now: how a release is marked critical (a line in the release
+     * notes, a flag file, a minimum supported version) is still to be decided. Only this function
+     * has to change when it is; the card already renders [UpdateTone.Critical].
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun isCritical(release: JSONObject): Boolean = false
 
     /** The APK of this release built for the running device, or "". */
     fun pickAsset(json: JSONObject): Pair<String, Long> {
@@ -144,6 +156,7 @@ internal object ReleaseProbe {
         val anyAsset = (obj.optJSONArray("assets")?.length() ?: 0) > 0
         return Outcome.Newer(
             Info(
+                critical = isCritical(obj),
                 version = version,
                 notes = obj.optString("body"),
                 apkUrl = url,
