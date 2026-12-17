@@ -3,6 +3,23 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.79
+
+### Fixed
+- **"proxy connected, but the test servers did not answer" for a proxy that works.** The message was
+  a catch-all: a proxy that refused the connection and a proxy that worked but could not reach the
+  test server printed the same words, so the profile list could not say which it was. The check now
+  tells them apart and keeps the reason: "proxy unreachable: ip-api: connect: connection refused"
+  against "proxy answers, but no test server did (ip-api: http 429; cloudflare: timeout; ...)".
+- **A complete answer was thrown away when the tunnel did not pass the close on.** The exit-geo
+  lookup waited for the server to close the connection; through a local proxy core that does not
+  relay the close, it ran into the timeout and discarded the reply it had already received. The
+  reply is now read up to its Content-Length (or last chunk) and used at once.
+- **One filtered or rate-limited geo service no longer blinds the check.** After ip-api.com and
+  Cloudflare's trace, two plain-IP services (ipify, icanhazip) are tried, so a profile at least
+  shows its exit IP. A proxy that is down is detected on the first attempt instead of waiting out
+  all of them.
+
 ## 0.78
 
 The path-join fix below is what 0.77 was supposed to contain: the 0.77 tag was cut from a commit

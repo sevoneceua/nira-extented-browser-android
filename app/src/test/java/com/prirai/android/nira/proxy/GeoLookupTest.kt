@@ -51,4 +51,65 @@ class GeoLookupTest {
         assertTrue(requests.first() == "connect:ip-api.com")
         server.close()
     }
+
+    private val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+
+    private fun tunnelTo(server: ServerSocket): Tunnel {
+        val s = java.net.Socket(loopback, server.localPort)
+        return Tunnel(s.getInputStream(), s.getOutputStream(), s)
+    }
+
+    @Test
+    fun answerWithContentLengthIsUsedEvenIfTheTunnelNeverClosesTheConnection() {
+        val server = ServerSocket(0, 5, loopback)
+        thread(isDaemon = true) {
+            val c = server.accept()
+            val sb = StringBuilder()
+            while (!sb.endsWith("\r\n\r\n")) sb.append(c.getInputStream().read().toChar())
+            val body = "ip=198.51.100.9\nloc=NL\n"
+            c.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray())
+            Thread.sleep(8000) // a tunnel that does not pass the close on
+        }
+        val started = System.currentTimeMillis()
+        val result = GeoLookup.lookupDetailed { host, _ ->
+            if (host == "ip-api.com") throw UpstreamException(UpstreamException.Kind.TARGET_FAILED, "host unreachable")
+            tunnelTo(server)
+        }
+        assertEquals("198.51.100.9", result.info!!.ip)
+        assertEquals("NL", result.info!!.countryCode)
+        assertTrue("waited for a close that never comes", System.currentTimeMillis() - started < 2500)
+        server.close()
+    }
+
+    @Test
+    fun rateLimitedFirstServiceFallsThroughToTheNextOne() {
+        val server = ServerSocket(0, 5, loopback)
+        thread(isDaemon = true) {
+            repeat(2) { n ->
+                val c = server.accept()
+                val sb = StringBuilder()
+                while (!sb.endsWith("\r\n\r\n")) sb.append(c.getInputStream().read().toChar())
+                val reply = if (n == 0) "HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n"
+                else "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\nip=203.0.113.5\nloc=DE\n"
+                c.getOutputStream().write(reply.toByteArray())
+                c.close()
+            }
+        }
+        val result = GeoLookup.lookupDetailed { _, _ -> tunnelTo(server) }
+        assertEquals("203.0.113.5", result.info!!.ip)
+        server.close()
+    }
+
+    @Test
+    fun aRefusedTunnelIsReportedAsTheProxyAndStopsAfterOneAttempt() {
+        var attempts = 0
+        val result = GeoLookup.lookupDetailed { _, _ ->
+            attempts++
+            throw UpstreamException(UpstreamException.Kind.UPSTREAM_DOWN, "connection refused")
+        }
+        assertEquals(null, result.info)
+        assertTrue(result.proxyDown)
+        assertTrue(result.why, result.why.contains("refused"))
+        assertEquals(1, attempts)
+    }
 }

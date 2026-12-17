@@ -20,9 +20,15 @@ object ProxyTester {
         }
         val start = System.nanoTime()
         return try {
-            val geo = GeoLookup.lookup { host, port -> upstream.connect(host, port) }
+            val found = GeoLookup.lookupDetailed { host, port -> upstream.connect(host, port) }
             val ms = (System.nanoTime() - start) / 1_000_000
-            if (geo != null) Result.Ok(ms, geo) else Result.Failed("proxy connected, but the test servers did not answer")
+            val geo = found.info
+            when {
+                geo != null -> Result.Ok(ms, geo)
+                // the tunnel did not open: that is the proxy (or the way to it), not the test servers
+                found.proxyDown -> Result.Failed("proxy unreachable: ${found.why}")
+                else -> Result.Failed("proxy answers, but no test server did (${found.why})")
+            }
         } catch (e: UpstreamException) {
             Result.Failed(e.message ?: e.kind.name)
         } catch (e: IOException) {

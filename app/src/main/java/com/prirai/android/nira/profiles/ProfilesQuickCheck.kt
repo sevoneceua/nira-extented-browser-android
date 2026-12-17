@@ -132,12 +132,13 @@ object ProfilesQuickCheck {
             return ProxySpeed(id = entry.id, label = entry.displayName, error = e.message ?: "invalid settings")
         }
         val through = { host: String, port: Int -> open.connect(host, port) }
-        val geo = try {
-            GeoLookup.lookup(through)
+        val found = try {
+            GeoLookup.lookupDetailed(through)
         } catch (e: Exception) {
             return ProxySpeed(id = entry.id, label = entry.displayName, error = e.message ?: "no exit geo")
         }
-        if (geo == null) return ProxySpeed(id = entry.id, label = entry.displayName, error = "no exit geo")
+        val geo = found.info
+            ?: return ProxySpeed(id = entry.id, label = entry.displayName, error = found.why.ifBlank { "no exit geo" })
         val m = try {
             NetProbe.probe(through, servers, fallback)
         } catch (e: Exception) {
@@ -159,12 +160,13 @@ object ProfilesQuickCheck {
 
     /** The same, with no proxy in front - the reference number for the whole list. */
     fun measureDirect(servers: List<SpeedServer>, fallback: SpeedServer): ProxySpeed {
-        val geo = try {
-            GeoLookup.lookup(::openDirect)
+        val found = try {
+            GeoLookup.lookupDetailed(::openDirect)
         } catch (_: Exception) {
             null
         }
-        if (geo == null) return ProxySpeed(id = "direct", label = "direct", error = "no exit geo")
+        val geo = found?.info
+            ?: return ProxySpeed(id = "direct", label = "direct", error = found?.why?.ifBlank { null } ?: "no exit geo")
         val m = try {
             NetProbe.probe(::openDirect, servers, fallback)
         } catch (e: Exception) {
