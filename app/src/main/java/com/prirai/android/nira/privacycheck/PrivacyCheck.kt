@@ -19,6 +19,9 @@ import mozilla.components.browser.state.selector.findTab
 import mozilla.components.concept.engine.webextension.MessageHandler
 import mozilla.components.concept.engine.webextension.Port
 import mozilla.components.concept.engine.webextension.WebExtension
+import com.prirai.android.nira.browser.profile.CrossProcessPrefs
+import com.prirai.android.nira.browser.profile.realContext
+import org.json.JSONArray
 import org.json.JSONObject
 
 enum class CheckStatus { OK, WARN, BAD, INFO }
@@ -82,7 +85,6 @@ object PrivacyCheck {
     val stages: StateFlow<CheckStages> = _stages.asStateFlow()
 
     private val main = Handler(Looper.getMainLooper())
-    @Volatile private var autoStarted = false
     @Volatile private var generation = 0
     @Volatile private var startedAt = 0L
     @Volatile private var contentSeenAt = 0L
@@ -132,11 +134,67 @@ object PrivacyCheck {
         extension.registerBackgroundMessageHandler(PORT_NAME, handler)
     }
 
-    /** Runs the check once per browser start (when the start page opens). */
+    /**
+     * Called whenever the start page shows. Runs the check only when [CheckSchedule] says it is
+     * due (profile changed, last check an hour old, or none); otherwise the stored result of the
+     * last check is shown, also after the browser was restarted. Never while a run is in flight.
+     */
     fun ensureStarted(context: Context) {
-        if (autoStarted) return
-        autoStarted = true
+        if (_state.value == CheckState.Running) return
+        val app = context.applicationContext
+        val saved = recall(app)
+        if (saved != null && !CheckSchedule.due(System.currentTimeMillis(), saved.at, saved.signature, currentSignature())) {
+            if (_state.value == CheckState.Idle) _state.value = saved.state
+            return
+        }
         start(context, foreground = false)
+    }
+
+    /** What decides whether the last check still describes this profile. */
+    private fun currentSignature(): String {
+        val p = ProfileRuntime.profile
+        return CheckSchedule.signature(p?.id, p?.proxies, p?.language, p?.timezone, p?.extensions, BuildConfig.VERSION_NAME)
+    }
+
+    private class Saved(val at: Long, val signature: String, val state: CheckState)
+
+    private fun store(context: Context) = CrossProcessPrefs(context.realContext(), "niraex_check")
+
+    /** The last finished (or failed) check of the running profile, or null. */
+    private fun recall(context: Context): Saved? = runCatching {
+        val id = ProfileRuntime.profile?.id ?: return null
+        val o = JSONObject(store(context).getString("last.$id", null) ?: return null)
+        val at = o.getLong("at")
+        val state: CheckState = if (o.has("failed")) {
+            CheckState.Failed(o.getString("failed"))
+        } else {
+            val arr = o.getJSONArray("rows")
+            CheckState.Done(
+                List(arr.length()) { i ->
+                    val r = arr.getJSONObject(i)
+                    CheckRow(r.getString("t"), r.getString("v"), CheckStatus.valueOf(r.getString("s")), r.optString("n"))
+                },
+                at,
+            )
+        }
+        Saved(at, o.getString("sig"), state)
+    }.getOrNull()
+
+    /** Keeps a finished or failed check for the next time the start page shows. */
+    private fun remember(context: Context, state: CheckState) {
+        runCatching {
+            val id = ProfileRuntime.profile?.id ?: return
+            val o = JSONObject().put("at", System.currentTimeMillis()).put("sig", currentSignature())
+            when (state) {
+                is CheckState.Done -> o.put(
+                    "rows",
+                    JSONArray(state.rows.map { JSONObject().put("t", it.title).put("v", it.value).put("s", it.status.name).put("n", it.note) }),
+                )
+                is CheckState.Failed -> o.put("failed", state.reason)
+                else -> return
+            }
+            store(context).edit { putString("last.$id", o.toString()) }
+        }
     }
 
     /** True while a run is in flight; the UI uses it for the "restart" wording. */
@@ -292,6 +350,7 @@ object PrivacyCheck {
         }
         _state.value = CheckState.Done(rows, System.currentTimeMillis())
         finishedAt = System.currentTimeMillis()
+        remember(ctx, _state.value)
         closeScanTab()
     }
 
@@ -302,6 +361,7 @@ object PrivacyCheck {
         if (_state.value == CheckState.Running) {
             _state.value = CheckState.Failed(reason)
             finishedAt = System.currentTimeMillis()
+            appContext?.let { remember(it, _state.value) }
         }
     }
 

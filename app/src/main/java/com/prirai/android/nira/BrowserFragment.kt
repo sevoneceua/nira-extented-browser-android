@@ -632,7 +632,7 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
                     val currentSelectedTab = state.tabs.find { it.id == state.selectedTabId }
                     val currentUrl = currentSelectedTab?.content?.url ?: ""
                     // Properly detect homepage - both empty URL and about:homepage
-                    val currentIsHomepage = currentUrl.isEmpty() || currentUrl == "about:homepage"
+                    val currentIsHomepage = currentUrl.isEmpty() || com.prirai.android.nira.browser.tabs.HomePages.isHome(currentUrl)
 
                     unifiedToolbar?.updateContextualToolbar(
                         tab = currentSelectedTab,
@@ -652,7 +652,7 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
         val selectedTab = state.tabs.find { it.id == state.selectedTabId }
         val currentUrl = selectedTab?.content?.url ?: ""
         // Properly detect homepage - both empty URL and about:homepage
-        val isHomepage = currentUrl.isEmpty() || currentUrl == "about:homepage"
+        val isHomepage = currentUrl.isEmpty() || com.prirai.android.nira.browser.tabs.HomePages.isHome(currentUrl)
 
         unifiedToolbar?.updateContextualToolbar(
             tab = selectedTab,
@@ -1265,6 +1265,7 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
             ) {
                 com.prirai.android.nira.browser.home.compose.HomeScreen(
                     isPrivateMode = isPrivateMode,
+                    isInfoPage = com.prirai.android.nira.browser.tabs.HomePages.isInfo(selectedTab?.content?.url),
                     shortcuts = shortcuts,
                     currentProfile = currentProfile,
                     onProfileClick = {}, // Profile icon is display-only
@@ -1337,7 +1338,7 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler {
      */
     private fun updateContentVisibility(url: String) {
         val binding = bindingOrNull ?: return
-        val isHomepage = url == "about:homepage"
+        val isHomepage = com.prirai.android.nira.browser.tabs.HomePages.isHome(url)
 
         val homePageView = binding.root.findViewById<androidx.compose.ui.platform.ComposeView>(
             R.id.homePageComposeView

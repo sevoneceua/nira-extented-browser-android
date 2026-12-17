@@ -99,7 +99,7 @@ fun ThumbnailImageView(
         )
         
         // the start page has a real picture of its own (drawn from its native view)
-        val hasOwnPicture = tab.content.url == "about:homepage"
+        val hasOwnPicture = com.prirai.android.nira.browser.tabs.HomePages.isHome(tab.content.url)
         if (!hasOwnPicture && (showPlaceholder || tab.content.url.startsWith("about:"))) {
             Icon(
                 imageVector = Icons.Default.Image,

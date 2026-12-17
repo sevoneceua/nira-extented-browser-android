@@ -248,8 +248,10 @@ fun SwipeableTabPill(
  *
  * @param newTabTitle localized fallback for the synthetic new tab page
  */
-fun getTabDisplayTitle(tab: TabSessionState, newTabTitle: String): String {
+fun getTabDisplayTitle(tab: TabSessionState, newTabTitle: String, infoTitle: String = "Info"): String {
     return when {
+        // the profile's control page has no title of its own
+        com.prirai.android.nira.browser.tabs.HomePages.isInfo(tab.content.url) -> infoTitle
         // For homepage with no title, show the new tab title
         tab.content.url == "about:homepage" && tab.content.title.isEmpty() -> newTabTitle
         // For other pages, show title if available

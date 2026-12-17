@@ -25,7 +25,10 @@ items move to the changelog when a version is published (see "Publishing rules" 
 - [ ] Proxy hardening: authentication on the local gateway, Xray / SS2022 / VLESS upstream (placeholder exists)
 - [ ] Timezone: verify on devices that the engine really takes it (experimental in 0.3)
 
-## 0.8 и далее
+## 0.9 и далее
+- [ ] Обновление «критическое»: решить, чем помечается релиз (строка в описании, файл-флаг, минимальная поддерживаемая версия); карточка обновления уже умеет светло-красный фон (`UpdateTone.Critical`, `ReleaseProbe.isCritical`)
+- [ ] Обход включённого на телефоне VPN для профиля (опция в настройках профиля): сокеты шлюза привязываются к физической сети
+- [ ] Миниатюры вкладок: убрать подмену снимка и у обычных вкладок (снимок сохраняется под id вкладки, выбранной к моменту ответа движка) - сейчас защищены только страницы Info и New Tab
 - [ ] LibreSpeed: кнопка-спойлер со списком серверов (servers.php) + замер в новой вкладке, локальный fallback ассетов
 
 ## Скорость: что дальше (0.74)

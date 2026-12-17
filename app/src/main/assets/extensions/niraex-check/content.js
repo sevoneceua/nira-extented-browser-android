@@ -13,7 +13,27 @@
   let tries = 0;
   let payload = null;
   let holds = 0;
-  const PARTIAL_AFTER = 30;
+  // The page has live clocks ("Time From IP", "Time From Javascript") that change every second.
+  // Waiting for the whole extract to stop changing therefore never ends once those fields fill in:
+  // that was the 90-second watchdog failure with a complete scan (ip=1, vals=23, "data NO").
+  // Stability is judged on the extract WITHOUT such fields.
+  const VOLATILE = /\b(time|date|clock|now)\b(?!\s*zone)/i;
+  // Ticks (one per second) without any change in the stable part before the result is delivered:
+  // quickly when the address is known, patiently when it is missing (the page may still be asking).
+  const SETTLED_WITH_IP = 4;
+  const SETTLED_WITHOUT_IP = 12;
+  // Hard stop, whatever still changes: well inside the app's own watchdog (90 s) even after a slow load.
+  const DELIVER_BY = 50;
+
+  function signature(r) {
+    const sections = {};
+    for (const n of Object.keys(r.sections || {})) {
+      const kept = {};
+      for (const k of Object.keys(r.sections[n])) if (!VOLATILE.test(k)) kept[k] = r.sections[n][k];
+      sections[n] = kept;
+    }
+    return JSON.stringify({ summary: r.summary, sections });
+  }
 
   function setTitle(t) {
     try { document.title = t; } catch (e) { /* ignore */ }
@@ -51,15 +71,15 @@
       " [" + names.join("|").slice(0, 60) + "]" + (!s.ip && tries > 8 ? " head=" + (r.head || []).join("/").slice(0, 70) : ""));
 
     // The address is the one thing the page may never show (its own lookup can fail through a
-    // slow proxy) while everything else is there. Waiting for it forever turned a finished scan
-    // into a 90-second watchdog failure, so after PARTIAL_AFTER seconds the rest is delivered.
+    // slow proxy) while everything else is there: that is delivered as a partial result.
     const core = s.authenticity && sec["Software"] && sec["Hardware"] && sec["IP address"];
-    const ready = core && (s.ip || tries >= PARTIAL_AFTER);
-    if (!ready) return;
-    if (!s.ip) r.partial = ["ip"];
-    const json = JSON.stringify(r);
-    if (json === last) stable++; else { stable = 0; last = json; }
-    if (stable >= 2) {
+    if (!core) return;
+    const sig = signature(r);
+    if (sig === last) stable++; else { stable = 0; last = sig; }
+    const settled = stable >= (s.ip ? SETTLED_WITH_IP : SETTLED_WITHOUT_IP);
+    if (settled || tries >= DELIVER_BY) {
+      if (!s.ip) r.partial = ["ip"];
+      const json = JSON.stringify(r);
       payload = toBase64(json);
       setTitle(P1 + payload);
       try { browser.runtime.sendMessage({ type: "niraex.check.result", result: r, url: location.href }); } catch (e) { /* ignore */ }

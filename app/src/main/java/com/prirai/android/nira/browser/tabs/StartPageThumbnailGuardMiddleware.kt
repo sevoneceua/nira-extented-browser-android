@@ -29,7 +29,7 @@ class StartPageThumbnailGuardMiddleware : Middleware<BrowserState, BrowserAction
     ) {
         if (action is ContentAction.UpdateThumbnailAction) {
             val tab = store.state.findTab(action.sessionId)
-            if (tab != null && tab.content.url == StartPageLockMiddleware.START_URL) return
+            if (tab != null && HomePages.isHome(tab.content.url)) return
         }
         next(action)
     }

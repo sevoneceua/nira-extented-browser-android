@@ -3,6 +3,32 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.9
+
+### Changed
+- **The profile's first tab is now the Info page, and the New Tab page is a tab like any other.**
+  They used to be one page (`about:homepage`) that carried both the tests and the links, and the
+  links ("Jump back in", shortcuts) could replace the page that must stay in place.
+  - **Info page** (`about:info`): always the first tab, cannot be closed or moved, never navigates
+    away. It has the profile card, the checks and the information block - no links at all.
+    Anything typed in the address bar or searched while it is selected opens in a new tab. Closing it
+    (one tab, a selection, "close all") leaves it in place and removes the rest as asked. An older
+    profile's first `about:homepage` tab is adopted once as the Info page.
+  - **New Tab page** (`about:homepage`): what every new tab shows - the recent pages ("Jump back
+    in", recently closed), shortcuts and library links; no tests. A normal tab: it opens pages in
+    itself and closes like any other.
+- **The profile check runs when it is due, not every time the page is shown.** It runs when the
+  profile changed since the last check, when the last check is an hour old, or when there is none;
+  otherwise the stored result of the last check is shown (also after a restart), and the two
+  buttons run it by hand.
+
+### Fixed
+- **The check failed on the 90-second watchdog although the scan was complete** (`ip=1`, `vals=23`,
+  "data NO"). The page has live clocks ("Time From Javascript"); the script waited for the whole
+  extract to stop changing, which never happens once they fill in. Stability is now judged without
+  such fields: a result with an address is delivered after 4 quiet seconds (5 s in a test), one
+  without an address after 12, and everything is delivered after 50 s at the latest.
+
 ## 0.8
 
 ### Added

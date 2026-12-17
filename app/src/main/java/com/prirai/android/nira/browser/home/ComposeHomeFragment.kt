@@ -190,6 +190,7 @@ class ComposeHomeFragment : Fragment() {
                 ) {
                     HomeScreen(
                         isPrivateMode = isPrivateMode,
+                        isInfoPage = com.prirai.android.nira.browser.tabs.HomePages.isInfo(selectedTab?.content?.url),
                         shortcuts = shortcuts,
                         currentProfile = currentProfile,
                         onProfileClick = {}, // Profile icon is now display-only
@@ -352,7 +353,7 @@ class ComposeHomeFragment : Fragment() {
             
             // Navigate to browser if the selected tab is not homepage
             val selectedTab = components.store.state.tabs.find { it.id == tabId }
-            if (selectedTab?.content?.url != "about:homepage" && selectedTab?.content?.url?.isNotBlank() == true) {
+            if (!com.prirai.android.nira.browser.tabs.HomePages.isHome(selectedTab?.content?.url) && selectedTab?.content?.url?.isNotBlank() == true) {
                 // Use activity's openToBrowser method like TabsBottomSheetFragment does
                 (requireActivity() as BrowserActivity).openToBrowser(
                     from = com.prirai.android.nira.BrowserDirection.FromHome,
@@ -556,7 +557,7 @@ class ComposeHomeFragment : Fragment() {
         val v = view ?: return
         if (!isAdded || v.width <= 0 || v.height <= 0) return
         val tab = components.store.state.selectedTab ?: return
-        if (tab.content.url != "about:homepage") return
+        if (!com.prirai.android.nira.browser.tabs.HomePages.isHome(tab.content.url)) return
         try {
             val bg = android.util.TypedValue()
             requireContext().theme.resolveAttribute(android.R.attr.colorBackground, bg, true)

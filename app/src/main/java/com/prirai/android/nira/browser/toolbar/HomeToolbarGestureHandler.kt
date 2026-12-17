@@ -218,7 +218,7 @@ class HomeToolbarGestureHandler(
             doOnEnd {
                 contentLayout.translationX = 0f
 
-                if(tab.content.url != "about:homepage") {
+                if(!com.prirai.android.nira.browser.tabs.HomePages.isHome(tab.content.url)) {
                     activity.findNavController(R.id.container).navigate(R.id.browserFragment)
                 }
 

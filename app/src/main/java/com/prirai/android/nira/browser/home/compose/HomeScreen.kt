@@ -152,6 +152,8 @@ fun BrowserState.recentlyClosedItems(limit: Int = 4): List<RecentlyClosedItem> {
 @Composable
 fun HomeScreen(
     isPrivateMode: Boolean,
+    /** The profile's Info page: profile card, checks, information - no links. Otherwise the New Tab page. */
+    isInfoPage: Boolean = false,
     shortcuts: List<ShortcutItem>,
     currentProfile: ProfileInfo,
     onProfileClick: () -> Unit,
@@ -221,8 +223,10 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // Logo section with profile switcher (hide for BLANK_PAGE)
-            if (homepageType != HomepageChoice.BLANK_PAGE.ordinal) {
+            // The Info page is the profile's control page: the profile card and the checks, nothing
+            // that opens a page. It is shown whatever the new tab page is set to (even a blank one).
+            // The New Tab page (everything else) has the logo and the recent pages instead.
+            if (isInfoPage && !isPrivateMode) {
                 item {
                     LogoSection(
                         isPrivateMode = isPrivateMode,
@@ -230,19 +234,26 @@ fun HomeScreen(
                         onProfileClick = onProfileClick
                     )
                 }
-                // Profile page: name, exit IP/country, proxies with check, note, time zone, language
-                if (!isPrivateMode) {
-                    item {
-                        ProfileInfoCard()
-                    }
-                    item {
-                        PrivacyCheckSection(modifier = Modifier.padding(top = 12.dp))
-                    }
+                // name, exit IP/country, proxies with check, note, time zone, language
+                item {
+                    ProfileInfoCard()
+                }
+                item {
+                    PrivacyCheckSection(modifier = Modifier.padding(top = 12.dp))
+                }
+            } else if (homepageType != HomepageChoice.BLANK_PAGE.ordinal) {
+                // Logo section with profile switcher (hide for BLANK_PAGE)
+                item {
+                    LogoSection(
+                        isPrivateMode = isPrivateMode,
+                        currentProfile = currentProfile,
+                        onProfileClick = onProfileClick
+                    )
                 }
             }
 
-            // Show shortcuts, bookmarks, and recents only for default VIEW mode and in normal mode
-            if (!isPrivateMode && homepageType == HomepageChoice.VIEW.ordinal) {
+            // Show shortcuts, bookmarks, and recents only for the New Tab page in default VIEW mode and in normal mode
+            if (!isInfoPage && !isPrivateMode && homepageType == HomepageChoice.VIEW.ordinal) {
                 // Jump Back In section
                 if (jumpBackInItems.isNotEmpty()) {
                     item {

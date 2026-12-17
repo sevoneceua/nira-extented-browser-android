@@ -64,6 +64,9 @@ class AppRequestInterceptor(val context: Context) : RequestInterceptor {
             isRedirect, isDirectNavigation, isSubframeRequest
         )?.let { return it }
 
+        // The Info page is native UI, like the new tab page: nothing to intercept or load
+        if (uri == com.prirai.android.nira.browser.tabs.HomePages.INFO) return null
+
         // Handle homepage type preference
         if (uri == "about:homepage" || uri == "about:blank") {
             val prefs = UserPreferences(context)
@@ -202,7 +205,7 @@ class AppRequestInterceptor(val context: Context) : RequestInterceptor {
         val riskLevel = getErrorCategory(errorType)
 
         // Skip interception for about:homepage - just return the default error page
-        if (uri == "about:homepage") {
+        if (uri == "about:homepage" || uri == com.prirai.android.nira.browser.tabs.HomePages.INFO) {
             return RequestInterceptor.ErrorResponse(uri)
         }
 
