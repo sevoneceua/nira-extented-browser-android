@@ -148,6 +148,9 @@
     <string name="np_chk_browser">Браузер / ОС</string>
     <string name="np_chk_screen">Экран, касание</string>
     <string name="np_chk_gpu">Видеокарта</string>
+    <string name="np_chk_jstime">Время в JavaScript (пояс / смещение / время)</string>
+    <string name="np_chk_jstime_note">JavaScript не показывает часовой пояс профиля (%1$s)</string>
+    <string name="np_chk_jstime_device">JavaScript показывает собственный часовой пояс устройства: настоящий виден сайтам</string>
     <string name="np_chk_bot">Автоматизация определена</string>
     <string name="np_chk_authenticity">Аутентичность отпечатка</string>
     <string name="np_chk_full">Полный отчёт</string>

@@ -34,6 +34,31 @@ internal object CheckRules {
         else -> CheckStatus.BAD
     }
 
+    /**
+     * The offset the page's JavaScript reports (minutes east of UTC) against the one the profile's
+     * time zone should give. No expectation (a profile on the device's own zone) is not judged.
+     */
+    fun jsTimeStatus(jsOffsetMinutes: Int, expectedOffsetMinutes: Int?): CheckStatus = when {
+        expectedOffsetMinutes == null -> CheckStatus.INFO
+        jsOffsetMinutes == expectedOffsetMinutes -> CheckStatus.OK
+        else -> CheckStatus.BAD
+    }
+
+    /** "UTC+1", "UTC-3:30", "UTC". */
+    fun utcLabel(offsetMinutes: Int): String {
+        if (offsetMinutes == 0) return "UTC"
+        val sign = if (offsetMinutes < 0) "-" else "+"
+        val abs = kotlin.math.abs(offsetMinutes)
+        val minutes = abs % 60
+        return "UTC$sign${abs / 60}" + if (minutes == 0) "" else ":%02d".format(minutes)
+    }
+
+    /** Wall-clock "HH:mm" of [epochMillis] at [offsetMinutes] east of UTC. */
+    fun clock(epochMillis: Long, offsetMinutes: Int): String {
+        val local = Math.floorMod(epochMillis / 60_000 + offsetMinutes, 24 * 60)
+        return "%02d:%02d".format(local / 60, local % 60)
+    }
+
     /** "Firefox, Android"; "—" when nothing was read, never a bare ", ". */
     fun joinParts(sep: String, vararg parts: String): String =
         parts.filter { it.isNotBlank() }.joinToString(sep).ifBlank { "—" }

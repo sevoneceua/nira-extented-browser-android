@@ -112,7 +112,7 @@ internal fun ProfileEditScreen(
     var name by rememberSaveable(profile?.id) { mutableStateOf(profile?.name ?: "") }
     var note by rememberSaveable(profile?.id) { mutableStateOf(profile?.note ?: "") }
     var language by rememberSaveable(profile?.id) { mutableStateOf(profile?.language ?: "") }
-    var timezone by rememberSaveable(profile?.id) { mutableStateOf(profile?.timezone ?: "") }
+    var timezone by rememberSaveable(profile?.id) { mutableStateOf(profile?.timezone ?: BrowserProfile.AUTO_TIMEZONE) }
     val proxies: SnapshotStateList<ProxyDraft> = remember(profile?.id) {
         mutableStateListOf<ProxyDraft>().apply {
             profile?.proxies?.forEach {
@@ -221,7 +221,10 @@ internal fun ProfileEditScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             val languages = remember { languageOptions(context) }
-            val zones = remember { timezoneOptions(context) }
+            val hasProxies = proxies.isNotEmpty()
+            val zones = remember(hasProxies) { timezoneOptions(context, withDevice = !hasProxies) }
+            // empty means "auto" on a profile with proxies
+            val shownZone = if (timezone.isBlank() && hasProxies) BrowserProfile.AUTO_TIMEZONE else timezone
             var showLanguage by remember { mutableStateOf(false) }
             var showZone by remember { mutableStateOf(false) }
             PickerField(
@@ -231,7 +234,7 @@ internal fun ProfileEditScreen(
             )
             PickerField(
                 label = stringResource(R.string.np_field_timezone),
-                value = zones.firstOrNull { it.value == timezone }?.label ?: timezone,
+                value = zones.firstOrNull { it.value == shownZone }?.label ?: shownZone,
                 onClick = { showZone = true },
             )
             if (showLanguage) {
@@ -247,7 +250,7 @@ internal fun ProfileEditScreen(
                 OptionPickerDialog(
                     title = stringResource(R.string.np_field_timezone),
                     options = zones,
-                    selected = timezone,
+                    selected = shownZone,
                     onSelect = { timezone = it; showZone = false; error = null },
                     onDismiss = { showZone = false },
                 )

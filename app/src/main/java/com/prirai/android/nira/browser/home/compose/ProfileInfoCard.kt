@@ -153,10 +153,10 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
 
             InfoLine(
                 stringResource(R.string.np_info_timezone),
-                when (p.timezone) {
-                    "" -> stringResource(R.string.np_info_device_default, TimeZone.getDefault().id)
-                    BrowserProfile.AUTO_TIMEZONE ->
-                        stringResource(R.string.np_tz_auto_value, p.detectedTimezone.ifBlank { "?" })
+                when {
+                    p.followsExitIp -> stringResource(R.string.np_tz_auto_value, p.effectiveTimezone)
+                    p.timezone.isBlank() || p.timezone == BrowserProfile.AUTO_TIMEZONE ->
+                        stringResource(R.string.np_info_device_default, TimeZone.getDefault().id)
                     else -> p.timezone
                 },
             )

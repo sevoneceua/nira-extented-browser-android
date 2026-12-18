@@ -39,6 +39,9 @@ object GeoLookup {
 
     private val POINTS = listOf(
         Point("ip-api", "ip-api.com", "/json/?fields=status,country,countryCode,city,timezone,lat,lon,query", ::parseIpApi),
+        // the next two also carry the time zone, which the profile's JS time is set from
+        Point("ipinfo", "ipinfo.io", "/json", ::parseIpInfo),
+        Point("worldtime", "worldtimeapi.org", "/api/ip", ::parseWorldTime),
         Point("cloudflare", "cp.cloudflare.com", "/cdn-cgi/trace", ::parseTrace),
         Point("ipify", "api.ipify.org", "/?format=json", ::parseIpOnly),
         Point("icanhazip", "icanhazip.com", "/", ::parseIpOnly),
@@ -162,6 +165,25 @@ object GeoLookup {
             lat = jsonNumber(body, "lat"),
             lon = jsonNumber(body, "lon"),
         )
+    }
+
+    internal fun parseIpInfo(body: String): GeoInfo? {
+        val ip = jsonString(body, "ip") ?: return null
+        val loc = jsonString(body, "loc")?.split(',')
+        return GeoInfo(
+            ip = ip,
+            countryCode = jsonString(body, "country") ?: "",
+            city = jsonString(body, "city") ?: "",
+            timezone = jsonString(body, "timezone") ?: "",
+            lat = loc?.getOrNull(0)?.toDoubleOrNull(),
+            lon = loc?.getOrNull(1)?.toDoubleOrNull(),
+        )
+    }
+
+    internal fun parseWorldTime(body: String): GeoInfo? {
+        val zone = jsonString(body, "timezone") ?: return null
+        val ip = jsonString(body, "client_ip") ?: return null
+        return GeoInfo(ip = ip, timezone = zone)
     }
 
     private fun jsonString(body: String, key: String): String? =

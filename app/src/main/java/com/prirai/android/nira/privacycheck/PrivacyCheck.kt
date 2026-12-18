@@ -153,7 +153,7 @@ object PrivacyCheck {
     /** What decides whether the last check still describes this profile. */
     private fun currentSignature(): String {
         val p = ProfileRuntime.profile
-        return CheckSchedule.signature(p?.id, p?.proxies, p?.language, p?.timezone, p?.extensions, BuildConfig.VERSION_NAME)
+        return CheckSchedule.signature(p?.id, p?.proxies, p?.language, p?.timezone, p?.detectedTimezone, p?.extensions, BuildConfig.VERSION_NAME)
     }
 
     private class Saved(val at: Long, val signature: String, val state: CheckState)
@@ -466,6 +466,29 @@ object PrivacyCheck {
         val tzStatus = CheckRules.timezoneStatus(tzIp, tzBrowser)
         add(R.string.np_chk_timezone, CheckRules.joinParts(" / ", tzIp, tzBrowser), tzStatus,
             if (tzStatus == CheckStatus.BAD) context.getString(R.string.np_chk_timezone_note) else "")
+
+        // What the page's own JavaScript says about time (Date / Intl): the thing detectors compare
+        // with the exit IP. Read by the check script from inside the page, not taken from BrowserScan.
+        r.optJSONObject("jsTime")?.let { js ->
+            val epoch = js.optLong("epoch", System.currentTimeMillis())
+            val offset = js.optInt("offset", 0)
+            val expectedId = ProfileRuntime.profile?.effectiveTimezone.orEmpty()
+            val expectedOffset = expectedId.takeIf { it.isNotBlank() }
+                ?.let { java.util.TimeZone.getTimeZone(it).getOffset(epoch) / 60_000 }
+            val deviceOffset = java.util.TimeZone.getDefault().getOffset(epoch) / 60_000
+            val status = CheckRules.jsTimeStatus(offset, expectedOffset)
+            val note = when {
+                status != CheckStatus.BAD -> ""
+                offset == deviceOffset -> context.getString(R.string.np_chk_jstime_device)
+                else -> context.getString(R.string.np_chk_jstime_note, expectedId)
+            }
+            add(
+                R.string.np_chk_jstime,
+                CheckRules.joinParts(" · ", js.optString("tz"), CheckRules.utcLabel(offset), CheckRules.clock(epoch, offset)),
+                status,
+                note,
+            )
+        }
         val langs = str(sw, "Languages")
         add(R.string.np_chk_language, str(s, "language").let { l -> if (langs.isBlank()) l else "$l ($langs)" }, CheckStatus.INFO)
         add(R.string.np_chk_browser, CheckRules.joinParts(", ", str(s, "Browser"), str(s, "Platform")), CheckStatus.INFO)

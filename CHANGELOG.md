@@ -3,6 +3,25 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.92
+
+### Fixed
+- **A profile with proxies no longer shows the device's real time zone to JavaScript.** The zone
+  used to follow the exit IP only when "By proxy" was chosen; a new profile started on "Device
+  default", so sites saw the real zone (and clock offset) of the phone behind the proxy. Now:
+  - a profile that has proxies and no explicit zone follows the exit IP (new profiles start on "By
+    proxy"; the "Device default" choice is offered only to a profile without proxies);
+  - when the exit IP's zone is not known yet, UTC is presented (wrong, but it does not say where
+    the device is); the profile card shows the zone actually applied;
+  - the zone is also found when ip-api.com is rate-limited: `ipinfo.io` and `worldtimeapi.org` are
+    asked next (both carry the zone), before the sources that only give the address.
+- The automatic check is repeated when the detected zone of the profile changes.
+
+### Added
+- **"Time in JavaScript" row in the profile check**: zone, UTC offset and clock time as the page's
+  own JavaScript (`Date`, `Intl`) reports them, compared with the offset the profile's time zone
+  should give. A mismatch is red, and says whether the device's own zone is showing.
+
 ## 0.91
 
 ### Fixed

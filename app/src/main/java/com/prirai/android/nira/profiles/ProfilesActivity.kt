@@ -163,7 +163,7 @@ private fun ProfilesApp(resumeTick: Int) {
             profile = target,
             onProceed = { results ->
                 var p = target
-                if (p.timezone == BrowserProfile.AUTO_TIMEZONE) {
+                if (p.followsExitIp) {
                     // time zone of the exit IP of the first working proxy
                     val tz = p.proxies.firstNotNullOfOrNull {
                         (results[it.id] as? ProxyTester.Result.Ok)?.geo?.timezone?.takeIf { z -> z.isNotBlank() }

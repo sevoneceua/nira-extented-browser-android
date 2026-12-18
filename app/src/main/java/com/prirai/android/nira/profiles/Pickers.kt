@@ -51,9 +51,9 @@ private fun offsetLabel(tz: TimeZone): String {
 }
 
 /** Device default, "by proxy" (auto), whole-hour UTC offsets, then every IANA zone with its offset. */
-internal fun timezoneOptions(context: Context): List<Option> {
+internal fun timezoneOptions(context: Context, withDevice: Boolean = true): List<Option> {
     val out = ArrayList<Option>()
-    out += Option("", context.getString(R.string.np_info_device_default, TimeZone.getDefault().id))
+    if (withDevice) out += Option("", context.getString(R.string.np_info_device_default, TimeZone.getDefault().id))
     out += Option(BrowserProfile.AUTO_TIMEZONE, context.getString(R.string.np_tz_auto))
     for (h in -12..14) {
         val id = when {

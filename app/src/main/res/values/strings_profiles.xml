@@ -148,6 +148,9 @@
     <string name="np_chk_browser">Browser / OS</string>
     <string name="np_chk_screen">Screen, touch</string>
     <string name="np_chk_gpu">Video card</string>
+    <string name="np_chk_jstime">Time in JavaScript (zone / offset / time)</string>
+    <string name="np_chk_jstime_note">JavaScript does not show the profile\'s time zone (%1$s)</string>
+    <string name="np_chk_jstime_device">JavaScript shows the device\'s own time zone: the real one is visible to sites</string>
     <string name="np_chk_bot">Automation detected</string>
     <string name="np_chk_authenticity">Fingerprint authenticity</string>
     <string name="np_chk_full">Full report</string>

@@ -24,8 +24,9 @@ data class BrowserProfile(
     /** BCP-47 language tag the profile should present, e.g. "ru-RU"; empty = device default. */
     val language: String = "",
     /**
-     * IANA time zone id, e.g. "Europe/Kyiv"; empty = device default; "auto" = the time zone of
-     * the proxy's exit IP (see [detectedTimezone]).
+     * IANA time zone id, e.g. "Europe/Kyiv"; "auto" = the time zone of the proxy's exit IP (see
+     * [detectedTimezone]). Empty is the device's own zone only for a profile without proxies: with
+     * proxies it means "auto" (the device's real zone must not reach a site through a proxy).
      */
     val timezone: String = "",
     /** Time zone found for the exit IP at the last launch; used when [timezone] is "auto". */
@@ -33,15 +34,23 @@ data class BrowserProfile(
     /** Slugs (addons.mozilla.org) of the extensions this profile gets, from the app-wide list. */
     val extensions: List<String> = emptyList(),
 ) {
-    /** The time zone the engine should present, or empty for the device's own. */
-    val effectiveTimezone: String get() = when (timezone) {
-        "" -> ""
-        AUTO_TIMEZONE -> detectedTimezone
+    /** The zone follows the exit IP: chosen as "auto", or left empty on a profile that has proxies. */
+    val followsExitIp: Boolean get() = proxies.isNotEmpty() && (timezone.isBlank() || timezone == AUTO_TIMEZONE)
+
+    /**
+     * The time zone the engine should present, or empty for the device's own (profiles without
+     * proxies only). When the exit IP's zone is not known yet, UTC: wrong, but it does not tell a
+     * site where the device really is, which the device's own zone would.
+     */
+    val effectiveTimezone: String get() = when {
+        followsExitIp -> detectedTimezone.ifBlank { FALLBACK_TIMEZONE }
+        timezone.isBlank() || timezone == AUTO_TIMEZONE -> ""
         else -> timezone
     }
 
     companion object {
         const val AUTO_TIMEZONE = "auto"
+        const val FALLBACK_TIMEZONE = "Etc/UTC"
 
         /**
          * The default profile that exists for all users

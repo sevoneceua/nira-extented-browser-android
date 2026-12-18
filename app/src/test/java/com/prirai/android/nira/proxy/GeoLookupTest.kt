@@ -112,4 +112,16 @@ class GeoLookupTest {
         assertTrue(result.why, result.why.contains("refused"))
         assertEquals(1, attempts)
     }
+
+    @Test
+    fun ipInfoAndWorldTimeCarryTheTimeZone() {
+        val a = GeoLookup.parseIpInfo("""{"ip":"203.0.113.5","city":"Amsterdam","country":"NL","loc":"52.37,4.89","timezone":"Europe/Amsterdam"}""")!!
+        assertEquals("Europe/Amsterdam", a.timezone)
+        assertEquals("NL", a.countryCode)
+        assertEquals(52.37, a.lat!!, 0.001)
+        val b = GeoLookup.parseWorldTime("""{"client_ip":"203.0.113.5","timezone":"Europe/Amsterdam","utc_offset":"+01:00"}""")!!
+        assertEquals("203.0.113.5", b.ip)
+        assertEquals("Europe/Amsterdam", b.timezone)
+        assertEquals(null, GeoLookup.parseWorldTime("""{"error":"x"}"""))
+    }
 }

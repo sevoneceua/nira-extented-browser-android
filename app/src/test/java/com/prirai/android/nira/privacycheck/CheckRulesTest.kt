@@ -39,4 +39,22 @@ class CheckRulesTest {
         assertEquals("Firefox", CheckRules.joinParts(", ", "Firefox", ""))
         assertEquals("Firefox, Android", CheckRules.joinParts(", ", "Firefox", "Android"))
     }
+
+    @Test
+    fun jsTimeIsJudgedAgainstTheProfilesOffset() {
+        assertEquals(CheckStatus.OK, CheckRules.jsTimeStatus(60, 60))
+        assertEquals(CheckStatus.BAD, CheckRules.jsTimeStatus(120, 60))
+        assertEquals(CheckStatus.INFO, CheckRules.jsTimeStatus(120, null))
+    }
+
+    @Test
+    fun offsetsAndClockAreReadable() {
+        assertEquals("UTC", CheckRules.utcLabel(0))
+        assertEquals("UTC+1", CheckRules.utcLabel(60))
+        assertEquals("UTC-3:30", CheckRules.utcLabel(-210))
+        assertEquals("UTC+5:45", CheckRules.utcLabel(345))
+        // 2026-12-18 12:00:00 UTC
+        assertEquals("13:00", CheckRules.clock(1_797_595_200_000L, 60))
+        assertEquals("09:00", CheckRules.clock(1_797_595_200_000L, -180))
+    }
 }

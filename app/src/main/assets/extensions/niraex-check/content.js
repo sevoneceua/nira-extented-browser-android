@@ -25,6 +25,15 @@
   // Hard stop, whatever still changes: well inside the app's own watchdog (90 s) even after a slow load.
   const DELIVER_BY = 50;
 
+  // What this page's JavaScript says about time: the thing a detector compares with the IP's
+  // time zone. Read here, in the page's own engine, so it is what a site would read.
+  function jsTime() {
+    const d = new Date();
+    let tz = "";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { /* ignore */ }
+    return { tz: tz, offset: -d.getTimezoneOffset(), epoch: d.getTime(), text: String(d) };
+  }
+
   function signature(r) {
     const sections = {};
     for (const n of Object.keys(r.sections || {})) {
@@ -79,6 +88,7 @@
     const settled = stable >= (s.ip ? SETTLED_WITH_IP : SETTLED_WITHOUT_IP);
     if (settled || tries >= DELIVER_BY) {
       if (!s.ip) r.partial = ["ip"];
+      r.jsTime = jsTime();
       const json = JSON.stringify(r);
       payload = toBase64(json);
       setTitle(P1 + payload);
