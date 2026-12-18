@@ -447,54 +447,12 @@ class BrowserApp : Application(), coil.ImageLoaderFactory {
     }
 
     /**
-     * The Info page (about:info, the profile's control page) is always the first tab: created
-     * when missing (also when it was lost in a previous session) and moved to the front
-     * otherwise. Older versions kept the profile page as the first "about:homepage" tab; that tab
-     * is adopted once instead of leaving an empty "New Tab" behind.
+     * The Info page (about:info, the profile's control page) is always the first tab, exactly one,
+     * and cannot be closed. The rules live in StartPageLockMiddleware; this switches them on once
+     * the saved tabs are back (they may contain the page) and creates the page if it is missing.
      */
     private fun ensureProfileHomeTab() {
-        val store = components.store
-        val normal = store.state.tabs.filter { !it.content.private }
-        val info = normal.firstOrNull { it.content.url == com.prirai.android.nira.browser.tabs.HomePages.INFO }
-        if (info == null) {
-            val oldProfilePage = normal.firstOrNull()
-                ?.takeIf { it.content.url == com.prirai.android.nira.browser.tabs.HomePages.NEW_TAB }
-            if (oldProfilePage != null) {
-                store.dispatch(
-                    mozilla.components.browser.state.action.ContentAction.UpdateUrlAction(
-                        oldProfilePage.id,
-                        com.prirai.android.nira.browser.tabs.HomePages.INFO,
-                    ),
-                )
-                store.dispatch(
-                    mozilla.components.browser.state.action.ContentAction.UpdateTitleAction(oldProfilePage.id, ""),
-                )
-            } else {
-                val profile = com.prirai.android.nira.browser.profile.ProfileRuntime.profile
-                val contextId = profile?.let {
-                    com.prirai.android.nira.browser.profile.BrowserProfile.contextIdFor(profile = it, isPrivate = false)
-                }
-                val id = components.tabsUseCases.addTab.invoke(
-                    url = com.prirai.android.nira.browser.tabs.HomePages.INFO,
-                    selectTab = normal.isEmpty(),
-                    contextId = contextId,
-                )
-                normal.firstOrNull()?.let { first ->
-                    store.dispatch(
-                        mozilla.components.browser.state.action.TabListAction.MoveTabsAction(listOf(id), first.id, false),
-                    )
-                }
-            }
-        } else if (normal.first().id != info.id) {
-            store.dispatch(
-                mozilla.components.browser.state.action.TabListAction.MoveTabsAction(listOf(info.id), normal.first().id, false),
-            )
-        }
-        // The sheet pins the Info page for the UI; this is the store side. Logged because the
-        // position an engine tab ends up in depends on the reducer, not on us.
-        val index = store.state.tabs.filter { !it.content.private }
-            .indexOfFirst { it.content.url == com.prirai.android.nira.browser.tabs.HomePages.INFO }
-        android.util.Log.i("NiraExStartPage", "info tab index after pin: $index (of ${store.state.tabs.count { !it.content.private }})")
+        com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.arm(components.store)
     }
 
     override fun onTrimMemory(level: Int) {

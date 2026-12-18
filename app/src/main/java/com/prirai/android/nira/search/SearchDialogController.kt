@@ -91,6 +91,9 @@ class SearchDialogController(
     private fun shouldCreateNewTabForSearch(): Boolean {
         val tabId = fragmentStore.state.tabId ?: return true
 
+        // the Info page never navigates: whatever is typed over it opens in a new tab
+        if (com.prirai.android.nira.browser.tabs.HomePages.isInfo(store.state.findTab(tabId)?.content?.url)) return true
+
         if (!openedFromHome) return false
 
         val tab = store.state.findTab(tabId) ?: return true

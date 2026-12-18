@@ -640,6 +640,36 @@ open class BrowserActivity : LocaleAwareAppCompatActivity(), ComponentCallbacks2
             components.store.state.tabs.find { it.id == id }
         }
         val isPrivateMode = selectedTab?.content?.private ?: browsingModeManager.mode.isPrivate
+
+        // Our native pages (about:info, about:homepage) are not loaded by anyone: the Info page
+        // is selected, the New Tab page opens as a new tab (or stays, when it is the one shown).
+        when (com.prirai.android.nira.browser.tabs.HomePages.parse(searchTermOrURL)) {
+            com.prirai.android.nira.browser.tabs.HomePages.INFO -> {
+                com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.showInfoPage(components.store)
+                return
+            }
+            com.prirai.android.nira.browser.tabs.HomePages.NEW_TAB -> {
+                val onNewTabPage = selectedTab?.content?.url == com.prirai.android.nira.browser.tabs.HomePages.NEW_TAB
+                if (!onNewTabPage) {
+                    com.prirai.android.nira.browser.tabs.NewTabCreator.createHomeTabAndLoad(this, isPrivateMode) {}
+                }
+                return
+            }
+        }
+
+        // any other "about:something" is an address, not a search, and is loaded exactly as typed
+        if (!forceSearch && com.prirai.android.nira.browser.tabs.HomePages.isAboutAddress(searchTermOrURL)) {
+            val address = searchTermOrURL.trim()
+            if (newTab) {
+                com.prirai.android.nira.browser.tabs.NewTabCreator.createHomeTabAndLoad(this, isPrivateMode) {
+                    components.sessionUseCases.loadUrl.invoke(address, flags)
+                }
+            } else {
+                components.sessionUseCases.loadUrl.invoke(address, flags)
+            }
+            return
+        }
+
         val resolvedEngine = engine ?: resolveSearchEngine(isPrivateMode)
 
         if (resolvedEngine == null || (!forceSearch && searchTermOrURL.isUrl())) {

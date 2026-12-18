@@ -3,6 +3,25 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 0.91
+
+### Fixed
+- **The Info page could be lost and did not come back.** It was created like an ordinary tab, so
+  the engine was asked to load `about:info` - a page it does not know - and nothing guaranteed it
+  stayed first or stayed at all. Now it is held by rules in the store itself
+  (`StartPageLockMiddleware`), checked after every change of the tab list:
+  - exactly **one** Info tab: a missing one is created (also at start, once the saved tabs are
+    restored), an extra one is removed;
+  - it is always the **first** normal tab;
+  - it **cannot be closed** (one tab, a selection, "close all"), whichever way the closing comes;
+  - it exists **only in the state**: the engine is never asked to load it.
+- **Anything typed over the Info page opens in a new tab** (address bar, search, a link), also from
+  the browser view of the page, and the Info page stays.
+- **`about:…` addresses typed or pasted into the address bar** are addresses, not searches:
+  `about:info` selects the Info page (never a second one), `about:homepage` (also `about:home`,
+  `about:newtab`) opens a New Tab page - in a new tab, or stays if one is already shown - and any
+  other `about:something` is loaded exactly as typed instead of being prefixed with `https://`.
+
 ## 0.9
 
 ### Changed

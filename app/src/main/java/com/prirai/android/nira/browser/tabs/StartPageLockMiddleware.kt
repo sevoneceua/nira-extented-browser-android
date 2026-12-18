@@ -3,25 +3,47 @@ package com.prirai.android.nira.browser.tabs
 import android.os.Handler
 import android.os.Looper
 import mozilla.components.browser.state.action.BrowserAction
+import mozilla.components.browser.state.action.ContentAction
 import mozilla.components.browser.state.action.EngineAction
 import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.state.BrowserState
+import mozilla.components.browser.state.state.createTab
 import mozilla.components.lib.state.Middleware
 import mozilla.components.lib.state.Store
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The Info page ([HomePages.INFO], the profile's control page) is pinned:
- *  - anything the user opens from it (address bar, search, bookmark, link) opens in a NEW tab and
- *    the page stays where it is;
- *  - it cannot be closed: removing it - alone, in a group of tabs, or with "close all" - leaves it
- *    in the store, and the rest is removed as asked.
+ * Keeps the Info page ([HomePages.INFO], the profile's control page) where it belongs. It is the
+ * one thing the user must always find in a profile, so the rules are not left to the callers:
+ *
+ *  - **There is exactly one and it is first.** After every change of the tab list (and of a tab's
+ *    URL) the store is checked: a missing Info tab is created, a second one is removed, and it is
+ *    moved to the front of the normal tabs. Needs [arm] first, so that nothing is created before
+ *    the saved tabs are restored (they may contain it).
+ *  - **It cannot be closed.** Removing it - alone, in a group of tabs, or with "close all" - leaves
+ *    it in the store; the rest is removed as asked.
+ *  - **It never navigates.** Whatever is loaded while it is selected (address bar, search, a link)
+ *    opens in a NEW tab and the page stays.
+ *  - **The engine never sees it.** The engine does not know the page; a load of [HomePages.INFO] is
+ *    dropped (from another tab it selects the Info tab instead). The tab exists only in the state.
+ *
  * Applies to normal tabs of every profile, including the default one; private tabs are untouched.
  * The New Tab page ([HomePages.NEW_TAB]) is an ordinary tab and is not affected.
  */
 class StartPageLockMiddleware(
     private val openInNewTab: (url: String, contextId: String?) -> Unit,
+    private val contextIdForInfoTab: () -> String?,
 ) : Middleware<BrowserState, BrowserAction> {
+
+    private val main = Handler(Looper.getMainLooper())
+    private val enforcePending = AtomicBoolean(false)
+
+    @Volatile private var armed = false
+
+    init {
+        instance = this
+    }
 
     override fun invoke(
         store: Store<BrowserState, BrowserAction>,
@@ -31,11 +53,17 @@ class StartPageLockMiddleware(
         when (action) {
             is EngineAction.LoadUrlAction -> {
                 val tab = store.state.findTab(action.tabId)
-                if (tab != null && !tab.content.private && HomePages.isInfo(tab.content.url) && action.url != START_URL) {
+                if (action.url == START_URL) {
+                    // Never to the engine. From the Info tab itself it is its own initial load,
+                    // from any other tab it is somebody asking for the Info page.
+                    if (tab != null && !isInfoTab(store.state, tab.id)) main.post { showInfo(store) }
+                    return
+                }
+                if (tab != null && isInfoTab(store.state, tab.id)) {
                     val target = action.url
                     val contextId = tab.contextId
                     // do the work outside of the store's dispatch
-                    Handler(Looper.getMainLooper()).post { openInNewTab(target, contextId) }
+                    main.post { openInNewTab(target, contextId) }
                     return
                 }
             }
@@ -51,16 +79,18 @@ class StartPageLockMiddleware(
             }
 
             is TabListAction.RemoveAllNormalTabsAction -> {
-                val others = store.state.tabs.filter { !it.content.private && !HomePages.isInfo(it.content.url) }
-                if (others.size != store.state.tabs.count { !it.content.private }) {
+                val info = primaryInfoId(store.state)
+                if (info != null) {
+                    val others = store.state.tabs.filter { !it.content.private && it.id != info }
                     if (others.isNotEmpty()) next(TabListAction.RemoveTabsAction(others.map { it.id }))
                     return
                 }
             }
 
             is TabListAction.RemoveAllTabsAction -> {
-                val others = store.state.tabs.filter { !HomePages.isInfo(it.content.url) }
-                if (others.size != store.state.tabs.size) {
+                val info = primaryInfoId(store.state)
+                if (info != null) {
+                    val others = store.state.tabs.filter { it.id != info }
                     if (others.isNotEmpty()) next(TabListAction.RemoveTabsAction(others.map { it.id }))
                     return
                 }
@@ -69,14 +99,69 @@ class StartPageLockMiddleware(
             else -> Unit
         }
         next(action)
+        if (action is TabListAction || action is ContentAction.UpdateUrlAction) scheduleEnforce(store)
     }
 
-    private fun isInfoTab(state: BrowserState, tabId: String): Boolean {
-        val tab = state.findTab(tabId) ?: return false
-        return !tab.content.private && HomePages.isInfo(tab.content.url)
+    /** The one Info tab: the first normal tab at [HomePages.INFO]. Any further one is a duplicate. */
+    private fun primaryInfoId(state: BrowserState): String? =
+        state.tabs.firstOrNull { !it.content.private && HomePages.isInfo(it.content.url) }?.id
+
+    private fun isInfoTab(state: BrowserState, tabId: String): Boolean = tabId == primaryInfoId(state)
+
+    private fun scheduleEnforce(store: Store<BrowserState, BrowserAction>) {
+        if (armed && enforcePending.compareAndSet(false, true)) {
+            main.post {
+                enforcePending.set(false)
+                enforce(store)
+            }
+        }
+    }
+
+    private fun enforce(store: Store<BrowserState, BrowserAction>) {
+        if (!armed) return
+        val state = store.state
+        val normal = state.tabs.filter { !it.content.private }
+        val infos = normal.filter { HomePages.isInfo(it.content.url) }
+        if (infos.isEmpty()) {
+            val tab = createTab(url = START_URL, private = false, contextId = contextIdForInfoTab())
+            store.dispatch(TabListAction.AddTabAction(tab, select = state.selectedTabId == null))
+            normal.firstOrNull()?.let { first ->
+                store.dispatch(TabListAction.MoveTabsAction(listOf(tab.id), first.id, false))
+            }
+            return
+        }
+        // a duplicate is not the primary one, so the removal guard lets it go
+        infos.drop(1).forEach { store.dispatch(TabListAction.RemoveTabAction(it.id)) }
+        val first = normal.first()
+        if (first.id != infos.first().id) {
+            store.dispatch(TabListAction.MoveTabsAction(listOf(infos.first().id), first.id, false))
+        }
+    }
+
+    private fun showInfo(store: Store<BrowserState, BrowserAction>) {
+        if (primaryInfoId(store.state) == null) enforce(store)
+        val id = primaryInfoId(store.state) ?: return
+        if (store.state.selectedTabId != id) store.dispatch(TabListAction.SelectTabAction(id))
     }
 
     companion object {
         const val START_URL = HomePages.INFO
+
+        @Volatile private var instance: StartPageLockMiddleware? = null
+
+        /**
+         * Switches the guarantees on (call once the saved tabs are restored, on the main thread)
+         * and applies them at once: creates the Info tab when it is missing.
+         */
+        fun arm(store: Store<BrowserState, BrowserAction>) {
+            val m = instance ?: return
+            m.armed = true
+            m.enforce(store)
+        }
+
+        /** Selects the Info tab (creating it if it is somehow missing). Main thread. */
+        fun showInfoPage(store: Store<BrowserState, BrowserAction>) {
+            instance?.showInfo(store)
+        }
     }
 }

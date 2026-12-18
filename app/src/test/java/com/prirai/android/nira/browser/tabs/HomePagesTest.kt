@@ -1,6 +1,8 @@
 package com.prirai.android.nira.browser.tabs
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,5 +22,28 @@ class HomePagesTest {
         assertFalse(HomePages.isHome("about:blank"))
         assertFalse(HomePages.isHome(""))
         assertFalse(HomePages.isHome(null))
+    }
+
+    @Test
+    fun typedNativePageNamesAreRecognisedWhateverTheirCase() {
+        assertEquals(HomePages.INFO, HomePages.parse("about:info"))
+        assertEquals(HomePages.INFO, HomePages.parse("  About:Info/ "))
+        assertEquals(HomePages.NEW_TAB, HomePages.parse("about:homepage"))
+        assertEquals(HomePages.NEW_TAB, HomePages.parse("ABOUT:HOME"))
+        assertEquals(HomePages.NEW_TAB, HomePages.parse("about:newtab"))
+        assertNull(HomePages.parse("about:config"))
+        assertNull(HomePages.parse("info"))
+        assertNull(HomePages.parse(null))
+    }
+
+    @Test
+    fun aboutAddressesAreAddressesButSentencesAreNot() {
+        assertTrue(HomePages.isAboutAddress("about:config"))
+        assertTrue(HomePages.isAboutAddress(" about:addons "))
+        assertTrue(HomePages.isAboutAddress("about:debugging#/runtime"))
+        assertFalse(HomePages.isAboutAddress("about: config"))
+        assertFalse(HomePages.isAboutAddress("what is about:config"))
+        assertFalse(HomePages.isAboutAddress("https://example.org/about:x"))
+        assertFalse(HomePages.isAboutAddress(null))
     }
 }
