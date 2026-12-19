@@ -3,6 +3,28 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 1.0
+
+### Added
+- **WebRTC shows the proxy's address instead of hiding.** New profile setting "WebRTC": by default,
+  for a profile with proxies, WebRTC exists and works as far as a proxy allows, and what a page can
+  read is a masked local candidate (`<uuid>.local`) and a server-reflexive candidate carrying the
+  proxy's exit address (also in the session description). The engine itself is kept from gathering
+  any real address (no local addresses, one address, only through the proxy), so nothing real can
+  come out even if the page-side script fails. Real relay (TURN) candidates still reach the page.
+  Other choices: "Disabled" (no WebRTC, as before) and "Real" (the engine's own; reveals the device's
+  address behind a proxy). Built-in extension `niraex-identity` (page-world script, config from the
+  app over a native port).
+- **User-Agent per profile.** Presets of the Firefox family only (the engine is Gecko; a Chrome
+  string is easy to catch): Firefox for Android 12-15 and a tablet, Firefox on Windows, macOS, Linux
+  and Ubuntu, and a Mullvad/Tor/LibreWolf-style uniform string; or a string of your own. The version
+  in a preset is always the engine's own, and `navigator.platform`, `oscpu` and `appVersion` are set
+  to match (a typed string gets the platform of the OS named in it). Desktop presets on a phone
+  remain easier to see through than the Android ones: the screen and touch are the device's.
+- The profile check has a "User-Agent and platform in JavaScript" row (compared with the profile's
+  setting) and judges WebRTC by every address it shows, not by the text of the value.
+- The profile card shows the WebRTC mode and the User-Agent.
+
 ## 0.92
 
 ### Fixed

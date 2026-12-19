@@ -176,4 +176,20 @@
     <string name="np_settings_recommended">рекомендуется</string>
     <string name="np_settings_cache_hint">Когда профилей 7-10, их кэш складывается: по 100 МБ на каждый это около 1 ГБ. Меньший кэш экономит место, но страницы чаще загружаются заново. Применяется при следующем запуске профиля.</string>
     <string name="np_settings_used">Сейчас занято профилями: %1$d МБ</string>
+    <string name="np_field_webrtc">WebRTC</string>
+    <string name="np_webrtc_default_proxy">По умолчанию: показывать адрес прокси</string>
+    <string name="np_webrtc_default_direct">По умолчанию: как в движке</string>
+    <string name="np_webrtc_replace">Показывать выходной адрес прокси</string>
+    <string name="np_webrtc_disabled">Отключён</string>
+    <string name="np_webrtc_real">Настоящий (может выдать адрес устройства)</string>
+    <string name="np_field_useragent">User-Agent</string>
+    <string name="np_ua_default">По умолчанию (как у движка)</string>
+    <string name="np_ua_custom">Свой…</string>
+    <string name="np_field_ua_custom">Строка User-Agent</string>
+    <string name="np_ua_hint">Предлагаются только строки семейства Firefox: движок Gecko, а строку Chrome легко распознать. Версия берётся от самого движка. Настольный вариант на телефоне заметнее (экран, касания), чем вариант Android.</string>
+    <string name="np_err_ua_custom">Введите строку User-Agent</string>
+    <string name="np_info_webrtc">WebRTC</string>
+    <string name="np_info_useragent">User-Agent</string>
+    <string name="np_chk_useragent">User-Agent и платформа в JavaScript</string>
+    <string name="np_chk_useragent_note">Не совпадает с настройкой User-Agent профиля</string>
 </resources>

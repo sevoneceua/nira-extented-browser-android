@@ -467,6 +467,26 @@ object PrivacyCheck {
         add(R.string.np_chk_timezone, CheckRules.joinParts(" / ", tzIp, tzBrowser), tzStatus,
             if (tzStatus == CheckStatus.BAD) context.getString(R.string.np_chk_timezone_note) else "")
 
+        // What the page's own JavaScript reads as the browser's identity, against the profile's setting
+        r.optJSONObject("nav")?.let { nav ->
+            val major = com.prirai.android.nira.browser.profile.UserAgents.majorOf(org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION)
+            val profile = ProfileRuntime.profile
+            val spec = if (major != null && profile != null) {
+                com.prirai.android.nira.browser.profile.UserAgents.resolve(profile.uaPreset, profile.uaCustom, major)
+            } else {
+                null
+            }
+            val ua = nav.optString("ua")
+            val platform = nav.optString("platform")
+            val status = CheckRules.uaStatus(ua, spec?.userAgent, platform, spec?.platform)
+            add(
+                R.string.np_chk_useragent,
+                CheckRules.joinParts(" · ", ua, platform),
+                status,
+                if (status == CheckStatus.BAD) context.getString(R.string.np_chk_useragent_note) else "",
+            )
+        }
+
         // What the page's own JavaScript says about time (Date / Intl): the thing detectors compare
         // with the exit IP. Read by the check script from inside the page, not taken from BrowserScan.
         r.optJSONObject("jsTime")?.let { js ->

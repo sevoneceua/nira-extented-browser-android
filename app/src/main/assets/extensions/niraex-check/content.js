@@ -34,6 +34,12 @@
     return { tz: tz, offset: -d.getTimezoneOffset(), epoch: d.getTime(), text: String(d) };
   }
 
+  // What the page's own JavaScript reads as the browser's identity.
+  function navInfo() {
+    const n = navigator;
+    return { ua: String(n.userAgent || ""), platform: String(n.platform || ""), oscpu: String(n.oscpu || ""), appVersion: String(n.appVersion || "") };
+  }
+
   function signature(r) {
     const sections = {};
     for (const n of Object.keys(r.sections || {})) {
@@ -89,6 +95,7 @@
     if (settled || tries >= DELIVER_BY) {
       if (!s.ip) r.partial = ["ip"];
       r.jsTime = jsTime();
+      r.nav = navInfo();
       const json = JSON.stringify(r);
       payload = toBase64(json);
       setTitle(P1 + payload);

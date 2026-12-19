@@ -198,6 +198,20 @@ class BrowserApp : Application(), coil.ImageLoaderFactory {
             }
         }
 
+        // Identity extension: makes what a page can read about WebRTC match the profile's proxy.
+        applicationScope.launch(Dispatchers.Main) {
+            try {
+                components.engine.installBuiltInWebExtension(
+                    url = com.prirai.android.nira.browser.profile.IdentityBridge.EXTENSION_URL,
+                    id = com.prirai.android.nira.browser.profile.IdentityBridge.EXTENSION_ID,
+                    onSuccess = { ext -> com.prirai.android.nira.browser.profile.IdentityBridge.attach(ext) },
+                    onError = { err -> android.util.Log.e("IdentityBridge", "extension install FAILED", err) }
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("IdentityBridge", "extension install exception", e)
+            }
+        }
+
         // uBlock Origin, bundled with the app (see THIRD_PARTY.md); every profile gets its own copy.
         applicationScope.launch(Dispatchers.Main) {
             com.prirai.android.nira.addons.BundledExtensions.installUblock(this@BrowserApp)

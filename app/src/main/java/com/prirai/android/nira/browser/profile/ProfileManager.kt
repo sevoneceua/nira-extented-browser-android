@@ -88,6 +88,10 @@ class ProfileManager(private val context: Context) {
         private const val F_TIMEZONE = "timezone"
         private const val F_DETECTED_TZ = "detectedTimezone"
         private const val F_EXTENSIONS = "extensions"
+        private const val F_WEBRTC = "webrtc"
+        private const val F_UA_PRESET = "uaPreset"
+        private const val F_UA_CUSTOM = "uaCustom"
+        private const val F_DETECTED_IP = "detectedExitIp"
 
         /** Proxy passwords are written only as Keystore-encrypted tokens, never in plain text. */
         private fun List<ProxyEntry>.toJsonArray(): JSONArray {
@@ -137,6 +141,10 @@ class ProfileManager(private val context: Context) {
             put(F_TIMEZONE, p.timezone)
             put(F_DETECTED_TZ, p.detectedTimezone)
             put(F_EXTENSIONS, JSONArray(p.extensions))
+            put(F_WEBRTC, p.webrtc)
+            put(F_UA_PRESET, p.uaPreset)
+            put(F_UA_CUSTOM, p.uaCustom)
+            put(F_DETECTED_IP, p.detectedExitIp)
         }
 
         private fun JSONObject.readExtras(base: BrowserProfile): BrowserProfile = base.copy(
@@ -146,6 +154,10 @@ class ProfileManager(private val context: Context) {
             language = optString(F_LANGUAGE, ""),
             timezone = optString(F_TIMEZONE, ""),
             detectedTimezone = optString(F_DETECTED_TZ, ""),
+            webrtc = optString(F_WEBRTC, ""),
+            uaPreset = optString(F_UA_PRESET, ""),
+            uaCustom = optString(F_UA_CUSTOM, ""),
+            detectedExitIp = optString(F_DETECTED_IP, ""),
             extensions = optJSONArray(F_EXTENSIONS)?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
         )
 

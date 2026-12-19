@@ -163,6 +163,9 @@ private fun ProfilesApp(resumeTick: Int) {
             profile = target,
             onProceed = { results ->
                 var p = target
+                // the first working proxy is the one the profile starts on: its exit is what a page sees
+                val firstGeo = p.proxies.firstNotNullOfOrNull { (results[it.id] as? ProxyTester.Result.Ok)?.geo }
+                if (firstGeo != null && firstGeo.ip.isNotBlank()) p = p.copy(detectedExitIp = firstGeo.ip)
                 if (p.followsExitIp) {
                     // time zone of the exit IP of the first working proxy
                     val tz = p.proxies.firstNotNullOfOrNull {

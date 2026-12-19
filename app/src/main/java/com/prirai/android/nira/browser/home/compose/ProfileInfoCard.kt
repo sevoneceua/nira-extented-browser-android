@@ -165,6 +165,20 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
                 p.language.ifBlank { stringResource(R.string.np_info_device_default, java.util.Locale.getDefault().toLanguageTag()) },
             )
 
+            InfoLine(
+                stringResource(R.string.np_info_webrtc),
+                when (com.prirai.android.nira.proxy.WebRtcPolicy.mode(p.webrtc, p.proxies.isNotEmpty())) {
+                    com.prirai.android.nira.proxy.WebRtcMode.REPLACE -> stringResource(R.string.np_webrtc_replace)
+                    com.prirai.android.nira.proxy.WebRtcMode.DISABLED -> stringResource(R.string.np_webrtc_disabled)
+                    com.prirai.android.nira.proxy.WebRtcMode.REAL -> stringResource(R.string.np_webrtc_real)
+                },
+            )
+            InfoLine(
+                stringResource(R.string.np_info_useragent),
+                com.prirai.android.nira.browser.profile.UserAgents.preset(p.uaPreset)?.let { "${it.group}: ${it.label}" }
+                    ?: if (p.uaPreset == com.prirai.android.nira.browser.profile.UserAgents.CUSTOM) p.uaCustom.take(80) else stringResource(R.string.np_ua_default),
+            )
+
             val ublock by BundledExtensions.ublockStatus.collectAsState()
             // The raw engine status is a debugging string ("ok (built in)", "built-in failed:
             // ..."); show it only when something is wrong, and a plain state otherwise.

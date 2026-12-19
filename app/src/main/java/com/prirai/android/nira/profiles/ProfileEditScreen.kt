@@ -113,6 +113,9 @@ internal fun ProfileEditScreen(
     var note by rememberSaveable(profile?.id) { mutableStateOf(profile?.note ?: "") }
     var language by rememberSaveable(profile?.id) { mutableStateOf(profile?.language ?: "") }
     var timezone by rememberSaveable(profile?.id) { mutableStateOf(profile?.timezone ?: BrowserProfile.AUTO_TIMEZONE) }
+    var webrtc by rememberSaveable(profile?.id) { mutableStateOf(profile?.webrtc ?: "") }
+    var uaPreset by rememberSaveable(profile?.id) { mutableStateOf(profile?.uaPreset ?: "") }
+    var uaCustom by rememberSaveable(profile?.id) { mutableStateOf(profile?.uaCustom ?: "") }
     val proxies: SnapshotStateList<ProxyDraft> = remember(profile?.id) {
         mutableStateListOf<ProxyDraft>().apply {
             profile?.proxies?.forEach {
@@ -154,6 +157,9 @@ internal fun ProfileEditScreen(
         ) {
             return context.getString(R.string.np_err_timezone)
         }
+        if (uaPreset == com.prirai.android.nira.browser.profile.UserAgents.CUSTOM && uaCustom.isBlank()) {
+            return context.getString(R.string.np_err_ua_custom)
+        }
         return null
     }
 
@@ -174,6 +180,9 @@ internal fun ProfileEditScreen(
                 note = note.trim(),
                 language = language.trim(),
                 timezone = timezone.trim(),
+                webrtc = webrtc,
+                uaPreset = uaPreset,
+                uaCustom = uaCustom.trim(),
                 proxies = proxies.map { it.toEntry() },
                 extensions = selectedExt.filter { slug -> catalog.any { it.slug == slug } },
             ),
@@ -253,6 +262,51 @@ internal fun ProfileEditScreen(
                     selected = shownZone,
                     onSelect = { timezone = it; showZone = false; error = null },
                     onDismiss = { showZone = false },
+                )
+            }
+
+            val webrtcOptions = remember(hasProxies) { webRtcOptions(context, hasProxies) }
+            val uaOptions = remember { userAgentOptions(context) }
+            var showWebrtc by remember { mutableStateOf(false) }
+            var showUa by remember { mutableStateOf(false) }
+            PickerField(
+                label = stringResource(R.string.np_field_webrtc),
+                value = webrtcOptions.firstOrNull { it.value == webrtc }?.label ?: webrtc,
+                onClick = { showWebrtc = true },
+            )
+            PickerField(
+                label = stringResource(R.string.np_field_useragent),
+                value = uaOptions.firstOrNull { it.value == uaPreset }?.label ?: uaPreset,
+                onClick = { showUa = true },
+            )
+            if (uaPreset == com.prirai.android.nira.browser.profile.UserAgents.CUSTOM) {
+                OutlinedTextField(
+                    value = uaCustom,
+                    onValueChange = { uaCustom = it.replace("\n", "").replace("\r", ""); error = null },
+                    label = { Text(stringResource(R.string.np_field_ua_custom)) },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (uaPreset.isNotEmpty()) {
+                Text(stringResource(R.string.np_ua_hint), style = MaterialTheme.typography.bodySmall)
+            }
+            if (showWebrtc) {
+                OptionPickerDialog(
+                    title = stringResource(R.string.np_field_webrtc),
+                    options = webrtcOptions,
+                    selected = webrtc,
+                    onSelect = { webrtc = it; showWebrtc = false },
+                    onDismiss = { showWebrtc = false },
+                )
+            }
+            if (showUa) {
+                OptionPickerDialog(
+                    title = stringResource(R.string.np_field_useragent),
+                    options = uaOptions,
+                    selected = uaPreset,
+                    onSelect = { uaPreset = it; showUa = false; error = null },
+                    onDismiss = { showUa = false },
                 )
             }
 

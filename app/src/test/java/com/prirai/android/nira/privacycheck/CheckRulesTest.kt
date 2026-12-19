@@ -57,4 +57,22 @@ class CheckRulesTest {
         assertEquals("13:00", CheckRules.clock(1_797_595_200_000L, 60))
         assertEquals("09:00", CheckRules.clock(1_797_595_200_000L, -180))
     }
+
+    @Test
+    fun webRtcValueIsJudgedByTheAddressesItShows() {
+        assertTrue(CheckRules.webrtcOk("local: 3f2b0f0e-0a1b-4c2d-8e3f-123456789abc.local, public: 203.0.113.5", "203.0.113.5"))
+        assertTrue(CheckRules.webrtcOk("3f2b0f0e-0a1b-4c2d-8e3f-123456789abc.local", "203.0.113.5"))
+        assertFalse(CheckRules.webrtcOk("192.168.1.77 (local), 203.0.113.5 (public)", "203.0.113.5"))
+        assertFalse(CheckRules.webrtcOk("198.51.100.77", "203.0.113.5"))
+        assertTrue(CheckRules.webrtcOk("disabled", "203.0.113.5"))
+    }
+
+    @Test
+    fun userAgentIsComparedWithThePresetAndItsPlatform() {
+        assertEquals(CheckStatus.INFO, CheckRules.uaStatus("x", null, "y", null))
+        assertEquals(CheckStatus.OK, CheckRules.uaStatus("ua", "ua", "Win32", "Win32"))
+        assertEquals(CheckStatus.OK, CheckRules.uaStatus("ua", "ua", "Linux armv81", null))
+        assertEquals(CheckStatus.BAD, CheckRules.uaStatus("other", "ua", "Win32", "Win32"))
+        assertEquals(CheckStatus.BAD, CheckRules.uaStatus("ua", "ua", "Linux armv81", "Win32"))
+    }
 }

@@ -49,7 +49,7 @@ class ProfileGateway(
 
 /** Engine preferences that force all traffic through the gateway and close the usual leak paths. */
 object GeckoProxyPrefs {
-    fun forGateway(port: Int, webRtcEnabled: Boolean = false): Map<String, Any> = mapOf(
+    fun forGateway(port: Int): Map<String, Any> = mapOf(
         "network.proxy.type" to 1,
         "network.proxy.socks" to "127.0.0.1",
         "network.proxy.socks_port" to port,
@@ -68,10 +68,6 @@ object GeckoProxyPrefs {
         "network.http.speculative-parallel-limit" to 0,
         "network.captive-portal-service.enabled" to false,
         "network.connectivity-service.enabled" to false,
-        // WebRTC can reveal the real address over UDP; off unless the profile asks for it
-        "media.peerconnection.enabled" to webRtcEnabled,
-        "media.peerconnection.ice.default_address_only" to true,
-        "media.peerconnection.ice.no_host" to true,
-        "media.peerconnection.ice.proxy_only_if_behind_proxy" to true,
+        // WebRTC prefs depend on the profile's mode: see WebRtcPolicy
     )
 }

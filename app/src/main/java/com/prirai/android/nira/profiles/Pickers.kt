@@ -129,3 +129,23 @@ internal fun OptionPickerDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.np_action_cancel)) } },
     )
 }
+
+/** WebRTC choices; the first (empty) one is the default and says what that means for this profile. */
+internal fun webRtcOptions(context: Context, hasProxies: Boolean): List<Option> = listOf(
+    Option(
+        "",
+        context.getString(if (hasProxies) R.string.np_webrtc_default_proxy else R.string.np_webrtc_default_direct),
+    ),
+    Option("replace", context.getString(R.string.np_webrtc_replace)),
+    Option("disabled", context.getString(R.string.np_webrtc_disabled)),
+    Option("real", context.getString(R.string.np_webrtc_real)),
+)
+
+/** "" = the engine's own, then the Firefox-family presets by group, then a free text one. */
+internal fun userAgentOptions(context: Context): List<Option> {
+    val out = ArrayList<Option>()
+    out += Option("", context.getString(R.string.np_ua_default))
+    for (p in com.prirai.android.nira.browser.profile.UserAgents.PRESETS) out += Option(p.id, "${p.group}: ${p.label}")
+    out += Option(com.prirai.android.nira.browser.profile.UserAgents.CUSTOM, context.getString(R.string.np_ua_custom))
+    return out
+}

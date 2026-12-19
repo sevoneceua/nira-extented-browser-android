@@ -33,6 +33,13 @@ data class BrowserProfile(
     val detectedTimezone: String = "",
     /** Slugs (addons.mozilla.org) of the extensions this profile gets, from the app-wide list. */
     val extensions: List<String> = emptyList(),
+    /** WebRTC handling: "" = default (replace with proxies, the engine's own without), "replace", "disabled", "real". */
+    val webrtc: String = "",
+    /** User-Agent: "" = the engine's own, a preset id from [UserAgents], or "custom" (see [uaCustom]). */
+    val uaPreset: String = "",
+    val uaCustom: String = "",
+    /** Exit IP of the first working proxy at the last launch: the address WebRTC replacement shows. */
+    val detectedExitIp: String = "",
 ) {
     /** The zone follows the exit IP: chosen as "auto", or left empty on a profile that has proxies. */
     val followsExitIp: Boolean get() = proxies.isNotEmpty() && (timezone.isBlank() || timezone == AUTO_TIMEZONE)

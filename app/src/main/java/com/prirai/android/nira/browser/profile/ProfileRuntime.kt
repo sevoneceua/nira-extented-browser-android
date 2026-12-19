@@ -9,6 +9,7 @@ import com.prirai.android.nira.proxy.GeckoProxyPrefs
 import com.prirai.android.nira.proxy.GeoInfo
 import com.prirai.android.nira.proxy.GeoLookup
 import com.prirai.android.nira.proxy.Tunnel
+import com.prirai.android.nira.proxy.WebRtcPolicy
 import com.prirai.android.nira.proxy.PoolEvent
 import com.prirai.android.nira.proxy.ProfileGateway
 import com.prirai.android.nira.proxy.Socks5Server
@@ -115,8 +116,13 @@ object ProfileRuntime {
         val p = profile ?: return persistencePrefs + cachePrefs()
         val m = LinkedHashMap<String, Any>(persistencePrefs)
         m.putAll(cachePrefs())
-        if (p.proxies.isNotEmpty()) m.putAll(GeckoProxyPrefs.forGateway(gatewayPort, webRtcEnabled = false))
+        if (p.proxies.isNotEmpty()) m.putAll(GeckoProxyPrefs.forGateway(gatewayPort))
         if (p.language.isNotBlank()) m["intl.accept_languages"] = acceptLanguages(p.language)
+        m.putAll(WebRtcPolicy.prefs(WebRtcPolicy.mode(p.webrtc, p.proxies.isNotEmpty()), p.proxies.isNotEmpty()))
+        val engineMajor = UserAgents.majorOf(org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION)
+        if (engineMajor != null) {
+            UserAgents.resolve(p.uaPreset, p.uaCustom, engineMajor)?.let { m.putAll(UserAgents.prefs(it)) }
+        }
         return m
     }
 
@@ -150,7 +156,10 @@ object ProfileRuntime {
         return try {
             if (p.proxies.isNotEmpty()) {
                 val pool = gateway?.pool ?: return null
-                GeoLookup.lookup { host, port -> pool.connect(host, port) }?.also { lastKnownExitIp = it.ip }
+                GeoLookup.lookup { host, port -> pool.connect(host, port) }?.also {
+                    lastKnownExitIp = it.ip
+                    IdentityBridge.push()
+                }
             } else {
                 GeoLookup.lookup { host, port ->
                     val s = Socket()

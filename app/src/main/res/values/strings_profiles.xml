@@ -176,4 +176,20 @@
     <string name="np_settings_recommended">recommended</string>
     <string name="np_settings_cache_hint">With 7-10 profiles the cache of all of them adds up: 100 MB each is about 1 GB in total. A smaller cache saves space; pages are then loaded again more often. Applied the next time a profile starts.</string>
     <string name="np_settings_used">Used by profiles now: %1$d MB</string>
+    <string name="np_field_webrtc">WebRTC</string>
+    <string name="np_webrtc_default_proxy">Default: show the proxy\'s address</string>
+    <string name="np_webrtc_default_direct">Default: the engine\'s own</string>
+    <string name="np_webrtc_replace">Show the proxy\'s exit address</string>
+    <string name="np_webrtc_disabled">Disabled</string>
+    <string name="np_webrtc_real">Real (can reveal the device\'s address)</string>
+    <string name="np_field_useragent">User-Agent</string>
+    <string name="np_ua_default">Default (the engine\'s own)</string>
+    <string name="np_ua_custom">Custom…</string>
+    <string name="np_field_ua_custom">User-Agent string</string>
+    <string name="np_ua_hint">Only Firefox-family strings are offered: the engine is Gecko, and a Chrome string is easy to catch. The version is the engine\'s own. A desktop preset on a phone is easier to see through (screen, touch) than an Android one.</string>
+    <string name="np_err_ua_custom">Enter the User-Agent string</string>
+    <string name="np_info_webrtc">WebRTC</string>
+    <string name="np_info_useragent">User-Agent</string>
+    <string name="np_chk_useragent">User-Agent and platform in JavaScript</string>
+    <string name="np_chk_useragent_note">Differs from the profile\'s User-Agent setting</string>
 </resources>
