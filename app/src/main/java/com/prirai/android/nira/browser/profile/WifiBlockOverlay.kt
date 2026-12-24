@@ -29,6 +29,7 @@ import com.prirai.android.nira.BrowserApp
 import com.prirai.android.nira.R
 import com.prirai.android.nira.browser.tabs.HomePages
 import com.prirai.android.nira.profiles.ProfilesActivity
+import mozilla.components.browser.state.selector.selectedTab
 
 /**
  * The page that covers the browser while a profile limited to some Wi-Fi networks is on another
