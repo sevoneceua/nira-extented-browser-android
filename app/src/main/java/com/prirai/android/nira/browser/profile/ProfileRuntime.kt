@@ -80,15 +80,23 @@ object ProfileRuntime {
         _profile.value = p
         cacheMb = AppSettings.cacheMb(app)
         startNetwork(p)
+        WifiGuard.start(app, p)
         runCatching { File(app.filesDir, RUNNING_FILE).writeText("${p.id}\n${Process.myPid()}\n") }
         return if (p.isDefault) app else ProfileContext(app, p)
     }
 
     private fun startNetwork(p: BrowserProfile) {
-        if (p.proxies.isEmpty()) return // intentionally direct
-        _status.value = GatewayStatus(currentProxyId = p.proxies.first().id)
+        // a profile without proxies is intentionally direct - unless it is limited to Wi-Fi networks:
+        // then it goes through the gateway too, which can refuse and cut connections
+        if (p.proxies.isEmpty() && !p.wifiOnly) return
+        _status.value = GatewayStatus(currentProxyId = p.proxies.firstOrNull()?.id)
         try {
-            val g = ProfileGateway(p.proxies, listener = ::onPoolEvent)
+            val g = ProfileGateway(
+                p.proxies,
+                listener = ::onPoolEvent,
+                direct = p.proxies.isEmpty(),
+                gate = { WifiGuard.blockReason() },
+            )
             gatewayPort = g.start()
             gateway = g
         } catch (e: Exception) {
@@ -111,12 +119,19 @@ object ProfileRuntime {
         }
     }
 
+    /** Cuts the connections that are open (the phone left the profile's Wi-Fi networks). */
+    fun dropConnections() {
+        gateway?.dropConnections()
+    }
+
     /** Extra engine preferences for this profile (merged into the Gecko config file). */
     fun extraPrefs(): Map<String, Any> {
         val p = profile ?: return persistencePrefs + cachePrefs()
         val m = LinkedHashMap<String, Any>(persistencePrefs)
         m.putAll(cachePrefs())
-        if (p.proxies.isNotEmpty()) m.putAll(GeckoProxyPrefs.forGateway(gatewayPort))
+        if (p.proxies.isNotEmpty() || p.wifiOnly) m.putAll(GeckoProxyPrefs.forGateway(gatewayPort))
+        // WebRTC is UDP and would go around the gateway, and with it around the Wi-Fi limit
+        if (p.wifiOnly) m["media.peerconnection.ice.proxy_only_if_behind_proxy"] = true
         if (p.language.isNotBlank()) m["intl.accept_languages"] = acceptLanguages(p.language)
         m.putAll(WebRtcPolicy.prefs(WebRtcPolicy.mode(p.webrtc, p.proxies.isNotEmpty()), p.proxies.isNotEmpty()))
         val engineMajor = UserAgents.majorOf(org.mozilla.geckoview.BuildConfig.MOZ_APP_VERSION)

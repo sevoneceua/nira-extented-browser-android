@@ -192,4 +192,23 @@
     <string name="np_info_useragent">User-Agent</string>
     <string name="np_chk_useragent">User-Agent and platform in JavaScript</string>
     <string name="np_chk_useragent_note">Differs from the profile\'s User-Agent setting</string>
+    <string name="np_section_wifi">Wi\u2011Fi networks</string>
+    <string name="np_wifi_only">Work only on selected Wi\u2011Fi networks</string>
+    <string name="np_wifi_only_hint">Elsewhere the connection is cut and the browser is blocked until the phone is back on one of them. A proxy is independent of this: the profile can have either or both.</string>
+    <string name="np_wifi_add_label">Network name</string>
+    <string name="np_wifi_add">Add</string>
+    <string name="np_wifi_add_current">Add current network</string>
+    <string name="np_wifi_unreadable">The current network\'s name cannot be read: allow the app Location access and turn Location on</string>
+    <string name="np_err_wifi_empty">Add at least one Wi\u2011Fi network</string>
+    <string name="np_wifi_blocked_title">Blocked: unsuitable Wi\u2011Fi network</string>
+    <string name="np_wifi_blocked_no_wifi">This profile works only on certain Wi\u2011Fi networks, and the phone is not connected to Wi\u2011Fi.</string>
+    <string name="np_wifi_blocked_unreadable">The Wi\u2011Fi network name cannot be read. Allow the app Location access and turn Location on.</string>
+    <string name="np_wifi_blocked_not_allowed">The phone is on \u201c%1$s\u201d, which this profile may not use.</string>
+    <string name="np_wifi_allowed_list">Allowed networks: %1$s</string>
+    <string name="np_wifi_open_settings">Wi\u2011Fi settings</string>
+    <string name="np_wifi_open_profiles">Profiles</string>
+    <string name="np_info_wifi">Wi\u2011Fi</string>
+    <string name="np_wifi_any">Any network</string>
+    <string name="np_wifi_state_ok">connected</string>
+    <string name="np_wifi_state_blocked">blocked now</string>
 </resources>

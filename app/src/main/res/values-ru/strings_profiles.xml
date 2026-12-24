@@ -192,4 +192,23 @@
     <string name="np_info_useragent">User-Agent</string>
     <string name="np_chk_useragent">User-Agent и платформа в JavaScript</string>
     <string name="np_chk_useragent_note">Не совпадает с настройкой User-Agent профиля</string>
+    <string name="np_section_wifi">Сети Wi\u2011Fi</string>
+    <string name="np_wifi_only">Работать только в выбранных сетях Wi\u2011Fi</string>
+    <string name="np_wifi_only_hint">В других сетях соединение обрывается, а браузер блокируется, пока телефон не вернётся в одну из них. Прокси от этого не зависит: у профиля может быть одно, другое или оба.</string>
+    <string name="np_wifi_add_label">Название сети</string>
+    <string name="np_wifi_add">Добавить</string>
+    <string name="np_wifi_add_current">Добавить текущую сеть</string>
+    <string name="np_wifi_unreadable">Название текущей сети не прочитать: разрешите приложению доступ к местоположению и включите местоположение</string>
+    <string name="np_err_wifi_empty">Добавьте хотя бы одну сеть Wi\u2011Fi</string>
+    <string name="np_wifi_blocked_title">Заблокировано: неподходящая сеть Wi\u2011Fi</string>
+    <string name="np_wifi_blocked_no_wifi">Этот профиль работает только в определённых сетях Wi\u2011Fi, а телефон не подключён к Wi\u2011Fi.</string>
+    <string name="np_wifi_blocked_unreadable">Название сети Wi\u2011Fi не прочитать. Разрешите приложению доступ к местоположению и включите местоположение.</string>
+    <string name="np_wifi_blocked_not_allowed">Телефон в сети \u00ab%1$s\u00bb, а ей этот профиль пользоваться не может.</string>
+    <string name="np_wifi_allowed_list">Разрешённые сети: %1$s</string>
+    <string name="np_wifi_open_settings">Настройки Wi\u2011Fi</string>
+    <string name="np_wifi_open_profiles">Профили</string>
+    <string name="np_info_wifi">Wi\u2011Fi</string>
+    <string name="np_wifi_any">Любая сеть</string>
+    <string name="np_wifi_state_ok">подключён</string>
+    <string name="np_wifi_state_blocked">сейчас заблокирован</string>
 </resources>

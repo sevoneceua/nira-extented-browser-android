@@ -179,6 +179,19 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
                     ?: if (p.uaPreset == com.prirai.android.nira.browser.profile.UserAgents.CUSTOM) p.uaCustom.take(80) else stringResource(R.string.np_ua_default),
             )
 
+            InfoLine(
+                stringResource(R.string.np_info_wifi),
+                if (p.wifiOnly) {
+                    val now by com.prirai.android.nira.browser.profile.WifiGuard.state.collectAsState()
+                    p.allowedWifi.joinToString(", ") + " · " + when (now) {
+                        is com.prirai.android.nira.browser.profile.WifiGuard.State.Allowed -> stringResource(R.string.np_wifi_state_ok)
+                        else -> stringResource(R.string.np_wifi_state_blocked)
+                    }
+                } else {
+                    stringResource(R.string.np_wifi_any)
+                },
+            )
+
             val ublock by BundledExtensions.ublockStatus.collectAsState()
             // The raw engine status is a debugging string ("ok (built in)", "built-in failed:
             // ..."); show it only when something is wrong, and a plain state otherwise.

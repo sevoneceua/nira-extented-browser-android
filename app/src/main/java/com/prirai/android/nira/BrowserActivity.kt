@@ -157,6 +157,8 @@ open class BrowserActivity : LocaleAwareAppCompatActivity(), ComponentCallbacks2
         val view = binding.root
 
         setContentView(view)
+        // a profile limited to some Wi-Fi networks: the page that blocks the browser elsewhere
+        com.prirai.android.nira.browser.profile.WifiBlockOverlay.install(this)
 
         lastToolbarPosition = prefs.toolbarPosition
 

@@ -40,6 +40,10 @@ data class BrowserProfile(
     val uaCustom: String = "",
     /** Exit IP of the first working proxy at the last launch: the address WebRTC replacement shows. */
     val detectedExitIp: String = "",
+    /** The profile works only on the Wi-Fi networks of [allowedWifi]; elsewhere it is cut off and blocked. */
+    val wifiOnly: Boolean = false,
+    /** Names (SSID) of the allowed Wi-Fi networks. A proxy is independent of this: either or both. */
+    val allowedWifi: List<String> = emptyList(),
 ) {
     /** The zone follows the exit IP: chosen as "auto", or left empty on a profile that has proxies. */
     val followsExitIp: Boolean get() = proxies.isNotEmpty() && (timezone.isBlank() || timezone == AUTO_TIMEZONE)

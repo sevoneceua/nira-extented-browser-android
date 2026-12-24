@@ -20,26 +20,38 @@ class ProfileGateway(
     listener: (PoolEvent) -> Unit = {},
     probeHost: String = "cp.cloudflare.com",
     probeIntervalMs: Long = 30_000,
+    /** No proxy: connect directly (the gateway is there to be able to refuse and cut). */
+    direct: Boolean = false,
+    /** A reason to refuse every connection right now, or null. */
+    gate: () -> String? = { null },
 ) {
     private val upstreams: List<Upstream>
+    private val hasProxies: Boolean
     val pool: UpstreamPool
     private val server: Socks5Server
     private val monitor: HealthMonitor
 
     init {
-        require(entries.isNotEmpty()) { "profile has no proxy" }
-        upstreams = entries.map(UpstreamFactory::create)
+        require(entries.isNotEmpty() || direct) { "profile has no proxy" }
+        hasProxies = entries.isNotEmpty()
+        upstreams = if (entries.isEmpty()) listOf(DirectUpstream()) else entries.map(UpstreamFactory::create)
         pool = UpstreamPool(upstreams, listener)
-        server = Socks5Server { host, port -> pool.connect(host, port) }
+        server = Socks5Server { host, port ->
+            gate()?.let { throw AllUpstreamsDownException(it) }
+            pool.connect(host, port)
+        }
         monitor = HealthMonitor(pool, upstreams, probeHost = probeHost, intervalMs = probeIntervalMs)
     }
 
     /** Returns the local port to give to the engine. */
     fun start(): Int {
         val port = server.start()
-        monitor.start()
+        if (hasProxies) monitor.start()
         return port
     }
+
+    /** Cuts every connection that is open (the network changed to one the profile may not use). */
+    fun dropConnections() = server.dropAll()
 
     fun stop() {
         monitor.stop()

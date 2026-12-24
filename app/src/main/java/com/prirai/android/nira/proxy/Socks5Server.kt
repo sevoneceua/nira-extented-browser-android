@@ -24,6 +24,17 @@ class Socks5Server(private val connector: (host: String, port: Int) -> Tunnel) {
     private var executor: ExecutorService? = null
     @Volatile private var server: ServerSocket? = null
 
+    /** Client sockets of the connections in progress, so they can be cut together. */
+    private val live: MutableSet<Socket> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Closes every connection in progress (each relay then closes its upstream side). */
+    fun dropAll() {
+        for (c in live.toList()) {
+            try { c.close() } catch (_: IOException) {}
+        }
+        live.clear()
+    }
+
     val port: Int get() = server?.localPort ?: -1
 
     fun start(): Int {
@@ -57,6 +68,7 @@ class Socks5Server(private val connector: (host: String, port: Int) -> Tunnel) {
 
     private fun handle(client: Socket, ex: ExecutorService) {
         var tunnel: Tunnel? = null
+        live.add(client)
         try {
             client.tcpNoDelay = true
             client.soTimeout = HANDSHAKE_MS
@@ -143,7 +155,10 @@ class Socks5Server(private val connector: (host: String, port: Int) -> Tunnel) {
         }
     }
 
-    private fun Socket.closeQuietly() { try { close() } catch (_: IOException) {} }
+    private fun Socket.closeQuietly() {
+        live.remove(this)
+        try { close() } catch (_: IOException) {}
+    }
 
     private companion object {
         const val HANDSHAKE_MS = 15_000

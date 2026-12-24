@@ -3,6 +3,24 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 1.1
+
+### Added
+- **A profile can be limited to some Wi-Fi networks.** New profile setting "Work only on selected
+  Wi-Fi networks" with a list of network names (typed, or "Add current network"). Off by default:
+  then the profile works on any network. Independent of the proxy: a profile may have a proxy, a
+  Wi-Fi limit, both or neither.
+  - On any other network, or without Wi-Fi, the connections that are open are cut and every new one
+    is refused by the profile's gateway, and a page covers the browser saying why, with buttons for
+    the Wi-Fi settings and the profile list. Back on an allowed network, the page that failed is
+    reloaded.
+  - It fails closed: until the first answer about the network, and whenever the network's name
+    cannot be read (no Location permission, or Location off), the profile is blocked. Reading a
+    Wi-Fi name needs the Location permission; "Add current network" asks for it.
+  - A profile without proxies but with a Wi-Fi limit goes through its gateway too (directly), which
+    is what lets it refuse and cut; its WebRTC is kept behind the gateway as well.
+  - The profile card shows the allowed networks and whether the profile is connected or blocked now.
+
 ## 1.0
 
 ### Added

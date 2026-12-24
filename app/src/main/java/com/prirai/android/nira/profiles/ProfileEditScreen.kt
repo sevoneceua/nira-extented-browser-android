@@ -116,6 +116,10 @@ internal fun ProfileEditScreen(
     var webrtc by rememberSaveable(profile?.id) { mutableStateOf(profile?.webrtc ?: "") }
     var uaPreset by rememberSaveable(profile?.id) { mutableStateOf(profile?.uaPreset ?: "") }
     var uaCustom by rememberSaveable(profile?.id) { mutableStateOf(profile?.uaCustom ?: "") }
+    var wifiOnly by rememberSaveable(profile?.id) { mutableStateOf(profile?.wifiOnly ?: false) }
+    val allowedWifi = remember(profile?.id) { mutableStateListOf<String>().apply { addAll(profile?.allowedWifi ?: emptyList()) } }
+    var wifiInput by rememberSaveable { mutableStateOf("") }
+    var wifiNote by remember { mutableStateOf<String?>(null) }
     val proxies: SnapshotStateList<ProxyDraft> = remember(profile?.id) {
         mutableStateListOf<ProxyDraft>().apply {
             profile?.proxies?.forEach {
@@ -160,6 +164,7 @@ internal fun ProfileEditScreen(
         if (uaPreset == com.prirai.android.nira.browser.profile.UserAgents.CUSTOM && uaCustom.isBlank()) {
             return context.getString(R.string.np_err_ua_custom)
         }
+        if (wifiOnly && allowedWifi.isEmpty()) return context.getString(R.string.np_err_wifi_empty)
         return null
     }
 
@@ -183,6 +188,8 @@ internal fun ProfileEditScreen(
                 webrtc = webrtc,
                 uaPreset = uaPreset,
                 uaCustom = uaCustom.trim(),
+                wifiOnly = wifiOnly,
+                allowedWifi = allowedWifi.toList(),
                 proxies = proxies.map { it.toEntry() },
                 extensions = selectedExt.filter { slug -> catalog.any { it.slug == slug } },
             ),
@@ -308,6 +315,64 @@ internal fun ProfileEditScreen(
                     onSelect = { uaPreset = it; showUa = false; error = null },
                     onDismiss = { showUa = false },
                 )
+            }
+
+            Text(stringResource(R.string.np_section_wifi), style = MaterialTheme.typography.titleMedium)
+            val unreadable = stringResource(R.string.np_wifi_unreadable)
+            fun addCurrentNetwork() {
+                val current = com.prirai.android.nira.browser.profile.WifiGuard.currentSsid(context)
+                if (current == null) {
+                    wifiNote = unreadable
+                } else {
+                    wifiNote = null
+                    if (current !in allowedWifi) allowedWifi.add(current)
+                    error = null
+                }
+            }
+            val askLocation = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+            ) { granted -> if (granted) addCurrentNetwork() else wifiNote = unreadable }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.np_wifi_only), modifier = Modifier.weight(1f))
+                androidx.compose.material3.Switch(checked = wifiOnly, onCheckedChange = { wifiOnly = it; error = null })
+            }
+            if (wifiOnly) {
+                Text(stringResource(R.string.np_wifi_only_hint), style = MaterialTheme.typography.bodySmall)
+                allowedWifi.toList().forEach { ssid ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(ssid, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { allowedWifi.remove(ssid) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = null)
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = wifiInput,
+                    onValueChange = { wifiInput = it.replace("\n", "") },
+                    label = { Text(stringResource(R.string.np_wifi_add_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val name = wifiInput.trim()
+                            if (name.isNotEmpty() && name !in allowedWifi) allowedWifi.add(name)
+                            wifiInput = ""
+                            error = null
+                        },
+                    ) { Text(stringResource(R.string.np_wifi_add)) }
+                    OutlinedButton(
+                        onClick = {
+                            if (com.prirai.android.nira.browser.profile.WifiGuard.hasLocationPermission(context)) {
+                                addCurrentNetwork()
+                            } else {
+                                askLocation.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                            }
+                        },
+                    ) { Text(stringResource(R.string.np_wifi_add_current)) }
+                }
+                wifiNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
 
             Text(stringResource(R.string.np_section_proxies), style = MaterialTheme.typography.titleMedium)
