@@ -35,5 +35,10 @@ setInterval(() => { if (!port) connect(); }, 1000);
 
 browser.runtime.onMessage.addListener((msg) => {
   if (msg && msg.type === "niraex.identity.get") return Promise.resolve(config);
+  if (msg && msg.type === "niraex.identity.status") {
+    // what the page-world script did, for the app to show
+    if (port) { try { port.postMessage({ type: "status", stage: msg.stage, detail: msg.detail || "" }); } catch (e) { /* ignore */ } }
+    return undefined;
+  }
   return undefined;
 });

@@ -31,16 +31,17 @@ function makeWindow() {
   }
   NativePC.created = 0;
   const win = new EventTarget();
-  Object.assign(win, { RTCPeerConnection: NativePC, RTCIceCandidate: IceCandidate, RTCPeerConnectionIceEvent: IceEvent, RTCSessionDescription: SessionDescription, Event, EventTarget, setTimeout, crypto: globalThis.crypto });
+  Object.assign(win, { CustomEvent, RTCPeerConnection: NativePC, RTCIceCandidate: IceCandidate, RTCPeerConnectionIceEvent: IceEvent, RTCSessionDescription: SessionDescription, Event, EventTarget, setTimeout, crypto: globalThis.crypto });
   return { win, NativePC };
 }
 
-async function scenario(config, delayConfig) {
+async function scenario(config, delayConfig, iceServers) {
   const { win, NativePC } = makeWindow();
-  mod.install(win);
+  const stages = {};
+  mod.install(win, (stage, detail) => { stages[stage] = detail; });
   const send = () => win.dispatchEvent(new CustomEvent("niraex:identity", { detail: JSON.stringify(config) }));
   if (!delayConfig) send();
-  const pc = new win.RTCPeerConnection();
+  const pc = new win.RTCPeerConnection(iceServers === undefined ? { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] } : iceServers);
   assert(pc instanceof NativePC, "instanceof still holds");
   assert.strictEqual(win.RTCPeerConnection.name, "RTCPeerConnection");
   assert.strictEqual(win.RTCPeerConnection.generateCertificate(), "cert");
@@ -49,8 +50,8 @@ async function scenario(config, delayConfig) {
   pc.addEventListener("icegatheringstatechange", () => states.push(pc.iceGatheringState));
   await pc.setLocalDescription();
   if (delayConfig) setTimeout(send, 50);
-  await new Promise((r) => setTimeout(r, 400));
-  return { seen, states, pc };
+  const t0 = Date.now(); await new Promise((r) => setTimeout(r, 700));
+  return { seen, states, pc, stages };
 }
 
 (async () => {
@@ -60,13 +61,24 @@ async function scenario(config, delayConfig) {
   assert(!text.includes("192.168.1.77"), "real host address hidden:\n" + text);
   assert(r.seen.some((c) => c && /typ host/.test(c) && /[0-9a-f-]{36}\.local/.test(c)), "masked host candidate");
   assert(r.seen.some((c) => c && /198\.51\.100\.7 \d+ typ srflx/.test(c)), "exit address as srflx");
-  assert(r.seen.some((c) => c && /203\.0\.113\.99 .* typ relay/.test(c)), "relay passes through");
+  assert(r.stages.installed !== undefined && r.stages.ctor !== undefined && r.stages.begin !== undefined && /srflx 2/.test(r.stages.emitted) && /replace ip/.test(r.stages.config), "status stages: " + JSON.stringify(r.stages));
   assert.strictEqual(r.seen[r.seen.length - 1], null, "ends with the null candidate");
   assert.strictEqual(r.pc.iceGatheringState, "complete");
   assert.strictEqual(r.states[r.states.length - 1], "complete");
   const sdp = r.pc.localDescription.sdp;
   assert(/c=IN IP4 198\.51\.100\.7/.test(sdp) && /a=candidate:1 1 UDP 1686052607 198\.51\.100\.7/.test(sdp) && /a=end-of-candidates/.test(sdp), "sdp patched\n" + sdp);
   console.log("replace ok:", r.seen.length, "events");
+
+  // a TURN server in the page's config: the real relay candidate still reaches it
+  r = await scenario({ webrtc: { mode: "replace", ip: "198.51.100.7" } }, false, { iceServers: [{ urls: ["stun:stun.cloudflare.com:3478", "turn:turn.example.org:3478"] }] });
+  assert(r.seen.some((c) => c && /203\.0\.113\.99 .* typ relay/.test(c)), "relay passes through\n" + r.seen.join("\n"));
+  assert(!r.seen.join().includes("192.168.1.77"));
+  console.log("turn ok");
+
+  // no STUN server named: a real browser has no server-reflexive candidate, and neither do we
+  r = await scenario({ webrtc: { mode: "replace", ip: "198.51.100.7" } }, false, {});
+  assert(!r.seen.join().includes("srflx") && r.seen.some((c) => c && /typ host/.test(c)) && r.seen[r.seen.length - 1] === null, "no stun, no srflx\n" + r.seen.join("\n"));
+  console.log("no stun ok");
 
   // config arrives after the page already started
   r = await scenario({ webrtc: { mode: "replace", ip: "198.51.100.8" } }, true);
@@ -84,9 +96,12 @@ async function scenario(config, delayConfig) {
   console.log("real mode ok");
 
   // pure helpers
-  const lines = mod.candidateLines("198.51.100.7", globalThis);
-  assert.strictEqual(lines.length, 2);
-  assert.strictEqual(mod.candidateLines("", globalThis).length, 1);
+  assert.strictEqual(mod.candidateLines("198.51.100.7", true, globalThis).length, 2);
+  assert.strictEqual(mod.candidateLines("198.51.100.7", false, globalThis).length, 1);
+  assert.strictEqual(mod.candidateLines("", true, globalThis).length, 1);
+  assert.deepStrictEqual(mod.serversOf([{ iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: ["turn:t.example.org:3478?transport=tcp"] }] }]), { stun: "stun.l.google.com", turn: true });
+  assert.deepStrictEqual(mod.serversOf([]), { stun: "", turn: false });
+  const rtt = mod.rttFor("stun.l.google.com"); assert(rtt >= 60 && rtt <= 220, "rtt " + rtt);
   console.log("all ok");
   process.exit(0);
 })().catch((e) => { console.error("FAIL", e); process.exit(1); });

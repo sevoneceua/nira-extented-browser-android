@@ -211,4 +211,6 @@
     <string name="np_wifi_any">Любая сеть</string>
     <string name="np_wifi_state_ok">подключён</string>
     <string name="np_wifi_state_blocked">сейчас заблокирован</string>
+    <string name="np_chk_webrtcscript">Скрипт подмены WebRTC</string>
+    <string name="np_info_webrtc_script">Скрипт WebRTC</string>
 </resources>

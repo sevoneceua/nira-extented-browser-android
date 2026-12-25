@@ -173,6 +173,16 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
                     com.prirai.android.nira.proxy.WebRtcMode.REAL -> stringResource(R.string.np_webrtc_real)
                 },
             )
+            run {
+                val connected by com.prirai.android.nira.browser.profile.IdentityBridge.connected.collectAsState()
+                val stages by com.prirai.android.nira.browser.profile.IdentityBridge.stages.collectAsState()
+                val summary = com.prirai.android.nira.browser.profile.IdentityStatus.summarize(
+                    com.prirai.android.nira.proxy.WebRtcPolicy.mode(p.webrtc, p.proxies.isNotEmpty()),
+                    connected,
+                    stages,
+                )
+                InfoLine(stringResource(R.string.np_info_webrtc_script), summary.text)
+            }
             InfoLine(
                 stringResource(R.string.np_info_useragent),
                 com.prirai.android.nira.browser.profile.UserAgents.preset(p.uaPreset)?.let { "${it.group}: ${it.label}" }

@@ -13,6 +13,7 @@
     "nativeMessaging",
     "geckoViewAddons"
   ],
+  "web_accessible_resources": ["webrtc.js"],
   "background": {
     "scripts": ["background.js"],
     "persistent": true

@@ -487,6 +487,28 @@ object PrivacyCheck {
             )
         }
 
+        // Does the page-side WebRTC script run? (reported by the script itself, through the app)
+        ProfileRuntime.profile?.let { prof ->
+            val mode = com.prirai.android.nira.proxy.WebRtcPolicy.mode(prof.webrtc, prof.proxies.isNotEmpty())
+            if (mode == com.prirai.android.nira.proxy.WebRtcMode.REPLACE) {
+                val sum = com.prirai.android.nira.browser.profile.IdentityStatus.summarize(
+                    mode,
+                    com.prirai.android.nira.browser.profile.IdentityBridge.connected.value,
+                    com.prirai.android.nira.browser.profile.IdentityBridge.stages.value,
+                )
+                add(
+                    R.string.np_chk_webrtcscript,
+                    sum.text,
+                    when (sum.level) {
+                        com.prirai.android.nira.browser.profile.IdentityStatus.Level.OK -> CheckStatus.OK
+                        com.prirai.android.nira.browser.profile.IdentityStatus.Level.WARN -> CheckStatus.WARN
+                        com.prirai.android.nira.browser.profile.IdentityStatus.Level.BAD -> CheckStatus.BAD
+                        com.prirai.android.nira.browser.profile.IdentityStatus.Level.INFO -> CheckStatus.INFO
+                    },
+                )
+            }
+        }
+
         // What the page's own JavaScript says about time (Date / Intl): the thing detectors compare
         // with the exit IP. Read by the check script from inside the page, not taken from BrowserScan.
         r.optJSONObject("jsTime")?.let { js ->

@@ -3,6 +3,25 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 1.11
+
+### Fixed
+- **WebRTC tests hung ("Gathering ICE candidates", every STUN server "timed out")** on a profile
+  with a proxy, where an ordinary browser answers within a fraction of a second. The page-side
+  script is reworked to behave like the browser it imitates, and made observable:
+  - a masked local candidate comes at once; the server-reflexive one (the proxy's exit address) only
+    when the page names a STUN server, after a delay like the round trip to that server (70-210 ms,
+    stable per server) - not instantly, and not when there is no server to ask;
+  - gathering ends right after the last candidate; it waits for the real events only when the page
+    gave a TURN server (whose relay candidates are real);
+  - if the config from the app is late, the script asks for it and gives up waiting after 1.2 s
+    (it was 3 s) instead of holding the page;
+  - **if the manifest's page-world injection did not happen, a copy of the script is injected into
+    the page** (a web-accessible script, exempt from the page's CSP);
+  - every stage (installed, config received, gathering began, candidates delivered, errors) is
+    reported to the app. The profile card has a "WebRTC script" line and the check a "WebRTC
+    substitution script" row that say whether the script runs on pages and where it stopped.
+
 ## 1.1
 
 ### Added
