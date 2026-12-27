@@ -449,12 +449,24 @@ class BrowserApp : Application(), coil.ImageLoaderFactory {
         // enforces Main-thread access. So hop to Main for just the autoSave
         // wiring.
         applicationScope.launch(Dispatchers.IO) {
-            components.tabsUseCases.restore(components.sessionStorage)
+            // A session file that cannot be read must not take the rest with it: the Info page is
+            // created below whatever happened here (it used to be skipped when this threw, so a
+            // profile with a damaged session file never got its Info page back).
+            try {
+                components.tabsUseCases.restore(components.sessionStorage)
+            } catch (e: Throwable) {
+                android.util.Log.e("BrowserApp", "restoring the tabs failed", e)
+                com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.note("restore failed: ${e.javaClass.simpleName}: ${e.message}")
+            }
             withContext(Dispatchers.Main) {
-                components.sessionStorage.autoSave(components.store)
-                    .periodicallyInForeground(interval = 30, unit = TimeUnit.SECONDS)
-                    .whenGoingToBackground()
-                    .whenSessionsChange()
+                try {
+                    components.sessionStorage.autoSave(components.store)
+                        .periodicallyInForeground(interval = 30, unit = TimeUnit.SECONDS)
+                        .whenGoingToBackground()
+                        .whenSessionsChange()
+                } catch (e: Throwable) {
+                    android.util.Log.e("BrowserApp", "wiring the autosave failed", e)
+                }
                 ensureProfileHomeTab()
             }
         }

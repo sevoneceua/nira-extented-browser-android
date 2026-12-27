@@ -198,6 +198,7 @@
         const st = {
           started: false, done: false, emitted: false, realComplete: false, gathering: "new",
           lines: [], ip: "", passThrough: false, stun: wanted.stun, turn: wanted.turn,
+          handlers: {}, forwarding: {},
         };
         states.set(pc, st);
         // registered first, so these see every real event before any listener of the page
@@ -249,6 +250,39 @@
           return gatherDesc.get.call(this);
         },
       });
+
+      // Gecko calls an event-handler property (pc.onicecandidate = fn) only for events the engine
+      // itself fires; a script-made event reaches addEventListener listeners but not that property
+      // (found by running this in Firefox). Pages use both, so the two properties the made-up events
+      // go through are served by a listener: the handler is kept here and forwarded to.
+      for (const evName of ["icecandidate", "icegatheringstatechange"]) {
+        const prop = "on" + evName;
+        const d = Object.getOwnPropertyDescriptor(proto, prop);
+        Object.defineProperty(proto, prop, {
+          configurable: true,
+          enumerable: true,
+          get: function () {
+            const st = states.get(this);
+            if (!st) return d && d.get ? d.get.call(this) : null;
+            return st.handlers[evName] || null;
+          },
+          set: function (fn) {
+            const st = states.get(this);
+            if (!st) { if (d && d.set) d.set.call(this, fn); return; }
+            st.handlers[evName] = (typeof fn === "function") ? fn : null;
+            if (!st.forwarding[evName]) {
+              st.forwarding[evName] = true;
+              // added now, so after the listeners registered by track(): like a native handler
+              addListener.call(this, evName, (ev) => {
+                const h = st.handlers[evName];
+                if (typeof h === "function") {
+                  try { h.call(this, ev); } catch (e) { win.setTimeout(() => { throw e; }, 0); }
+                }
+              });
+            }
+          },
+        });
+      }
 
       for (const prop of ["localDescription", "currentLocalDescription", "pendingLocalDescription"]) {
         const d = Object.getOwnPropertyDescriptor(proto, prop);

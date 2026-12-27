@@ -41,6 +41,13 @@ class StartPageLockMiddleware(
 
     @Volatile private var armed = false
 
+    private val events = java.util.concurrent.ConcurrentLinkedDeque<String>()
+
+    private fun log(message: String) {
+        events.addLast(java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + " " + message)
+        while (events.size > 12) events.pollFirst()
+    }
+
     init {
         instance = this
     }
@@ -124,6 +131,7 @@ class StartPageLockMiddleware(
         val infos = normal.filter { HomePages.isInfo(it.content.url) }
         if (infos.isEmpty()) {
             val tab = createTab(url = START_URL, private = false, contextId = contextIdForInfoTab())
+            log("created the Info tab (${normal.size} other tabs)")
             store.dispatch(TabListAction.AddTabAction(tab, select = state.selectedTabId == null))
             normal.firstOrNull()?.let { first ->
                 store.dispatch(TabListAction.MoveTabsAction(listOf(tab.id), first.id, false))
@@ -131,17 +139,33 @@ class StartPageLockMiddleware(
             return
         }
         // a duplicate is not the primary one, so the removal guard lets it go
+        if (infos.size > 1) log("removed ${infos.size - 1} extra Info tab(s)")
         infos.drop(1).forEach { store.dispatch(TabListAction.RemoveTabAction(it.id)) }
         val first = normal.first()
         if (first.id != infos.first().id) {
+            log("moved the Info tab to the front")
             store.dispatch(TabListAction.MoveTabsAction(listOf(infos.first().id), first.id, false))
         }
     }
 
-    private fun showInfo(store: Store<BrowserState, BrowserAction>) {
-        if (primaryInfoId(store.state) == null) enforce(store)
-        val id = primaryInfoId(store.state) ?: return
+    private fun diagnose(store: Store<BrowserState, BrowserAction>): String {
+        val normal = store.state.tabs.filter { !it.content.private }
+        val index = normal.indexOfFirst { HomePages.isInfo(it.content.url) }
+        val infos = normal.count { HomePages.isInfo(it.content.url) }
+        val where = if (index < 0) "MISSING" else "tab ${index + 1} of ${normal.size}" + if (infos > 1) ", $infos copies" else ""
+        return "rules ${if (armed) "on" else "OFF"}; Info page: $where; " + events.joinToString(" | ").ifEmpty { "no events" }
+    }
+
+    private fun showInfo(store: Store<BrowserState, BrowserAction>): Boolean {
+        if (primaryInfoId(store.state) == null) {
+            // somebody asks for it while the rules are not on yet: switch them on and create it
+            if (!armed) log("armed by a request for the Info page")
+            armed = true
+            enforce(store)
+        }
+        val id = primaryInfoId(store.state) ?: return false
         if (store.state.selectedTabId != id) store.dispatch(TabListAction.SelectTabAction(id))
+        return store.state.selectedTabId == id
     }
 
     companion object {
@@ -156,12 +180,19 @@ class StartPageLockMiddleware(
         fun arm(store: Store<BrowserState, BrowserAction>) {
             val m = instance ?: return
             m.armed = true
+            m.log("rules on")
             m.enforce(store)
         }
 
-        /** Selects the Info tab (creating it if it is somehow missing). Main thread. */
-        fun showInfoPage(store: Store<BrowserState, BrowserAction>) {
-            instance?.showInfo(store)
+        /** Selects the Info tab (creating it if it is somehow missing). Main thread. True if it is shown. */
+        fun showInfoPage(store: Store<BrowserState, BrowserAction>): Boolean = instance?.showInfo(store) ?: false
+
+        /** A line for the event log (used by the code around: a failed restore). */
+        fun note(message: String) {
+            instance?.log(message)
         }
+
+        /** A one-line account of the guard's state, for the profile card and for errors. */
+        fun describe(store: Store<BrowserState, BrowserAction>): String = instance?.diagnose(store) ?: "rules not created"
     }
 }

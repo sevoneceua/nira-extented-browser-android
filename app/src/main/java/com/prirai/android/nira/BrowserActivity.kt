@@ -647,7 +647,14 @@ open class BrowserActivity : LocaleAwareAppCompatActivity(), ComponentCallbacks2
         // is selected, the New Tab page opens as a new tab (or stays, when it is the one shown).
         when (com.prirai.android.nira.browser.tabs.HomePages.parse(searchTermOrURL)) {
             com.prirai.android.nira.browser.tabs.HomePages.INFO -> {
-                com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.showInfoPage(components.store)
+                if (!com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.showInfoPage(components.store)) {
+                    // it cannot be shown: say why, instead of doing nothing
+                    android.widget.Toast.makeText(
+                        this,
+                        com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.describe(components.store),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
                 return
             }
             com.prirai.android.nira.browser.tabs.HomePages.NEW_TAB -> {

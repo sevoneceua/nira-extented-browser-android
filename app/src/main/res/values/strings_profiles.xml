@@ -213,4 +213,5 @@
     <string name="np_wifi_state_blocked">blocked now</string>
     <string name="np_chk_webrtcscript">WebRTC substitution script</string>
     <string name="np_info_webrtc_script">WebRTC script</string>
+    <string name="np_info_guard">Info page rules</string>
 </resources>

@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>e</title>
+<script>
+window.log = [];
+(async () => {
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+  log.push("ctor name=" + pc.constructor.name + " proto-ok=" + (Object.getPrototypeOf(pc) === RTCPeerConnection.prototype));
+  pc.onicecandidate = (e) => log.push("onicecandidate handler: " + (e.candidate ? e.candidate.candidate.slice(0, 40) : "null") + " trusted=" + e.isTrusted);
+  pc.addEventListener("icecandidate", (e) => log.push("listener: " + (e.candidate ? "cand" : "null")));
+  pc.addEventListener("test", (e) => log.push("custom listener ran"));
+  pc.dispatchEvent(new Event("test"));
+  pc.dispatchEvent(new RTCPeerConnectionIceEvent("icecandidate", { candidate: null }));
+  log.push("manual null dispatched");
+  pc.createDataChannel("x");
+  await pc.setLocalDescription(await pc.createOffer());
+  log.push("setLocalDescription resolved; state=" + pc.iceGatheringState);
+  await new Promise((r) => setTimeout(r, 1500));
+  log.push("end state=" + pc.iceGatheringState);
+  window.done = true;
+})();
+</script>

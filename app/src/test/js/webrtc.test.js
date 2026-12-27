@@ -3,6 +3,7 @@ const assert = require('assert');
 const mod = require(require('path').join(__dirname, '../../main/assets/extensions/niraex-identity/webrtc.js'));
 
 class IceEvent extends Event { constructor(t, i) { super(t); this.candidate = i && i.candidate || null; } }
+const real = (e) => { e.__real = true; return e; };
 class IceCandidate { constructor(i) { Object.assign(this, i); } }
 class SessionDescription { constructor(i) { Object.assign(this, i); } }
 
@@ -19,14 +20,16 @@ function makeWindow() {
       // what the engine really does: gathers, and (leaky case) finds a real host address
       setTimeout(() => {
         this._g = "gathering"; this.dispatchEvent(new Event("icegatheringstatechange"));
-        this.dispatchEvent(new IceEvent("icecandidate", { candidate: new IceCandidate({ candidate: "candidate:0 1 UDP 2122252543 192.168.1.77 50000 typ host" }) }));
-        this.dispatchEvent(new IceEvent("icecandidate", { candidate: new IceCandidate({ candidate: "candidate:9 1 UDP 41885439 203.0.113.99 3478 typ relay raddr 0.0.0.0 rport 0" }) }));
+        this.dispatchEvent(real(new IceEvent("icecandidate", { candidate: new IceCandidate({ candidate: "candidate:0 1 UDP 2122252543 192.168.1.77 50000 typ host" }) })));
+        this.dispatchEvent(real(new IceEvent("icecandidate", { candidate: new IceCandidate({ candidate: "candidate:9 1 UDP 41885439 203.0.113.99 3478 typ relay raddr 0.0.0.0 rport 0" }) })));
         this._g = "complete"; this.dispatchEvent(new Event("icegatheringstatechange"));
-        this.dispatchEvent(new IceEvent("icecandidate", { candidate: null }));
+        this.dispatchEvent(real(new IceEvent("icecandidate", { candidate: null })));
       }, 5);
       return Promise.resolve();
     }
-    set onicecandidate(fn) { this.addEventListener('icecandidate', fn); }
+    // Gecko: the handler property is called for the engine's own events only, not for script-made ones
+    set onicecandidate(fn) { this._h = fn; if (!this._hReg) { this._hReg = true; this.addEventListener('icecandidate', (e) => { if (e.__real && this._h) this._h(e); }); } }
+    get onicecandidate() { return this._h || null; }
     static generateCertificate() { return "cert"; }
   }
   NativePC.created = 0;

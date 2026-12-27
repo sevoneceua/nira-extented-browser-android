@@ -174,6 +174,13 @@ fun ProfileInfoCard(modifier: Modifier = Modifier) {
                 },
             )
             run {
+                val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.prirai.android.nira.BrowserApp
+                InfoLine(
+                    stringResource(R.string.np_info_guard),
+                    com.prirai.android.nira.browser.tabs.StartPageLockMiddleware.describe(app.components.store),
+                )
+            }
+            run {
                 val connected by com.prirai.android.nira.browser.profile.IdentityBridge.connected.collectAsState()
                 val stages by com.prirai.android.nira.browser.profile.IdentityBridge.stages.collectAsState()
                 val summary = com.prirai.android.nira.browser.profile.IdentityStatus.summarize(

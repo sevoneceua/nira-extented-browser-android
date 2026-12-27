@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>t</title>
+<script>
+window.stages = []; window.addEventListener("niraex:identity-status", (e) => stages.push(e.detail));
+window.addEventListener("error", (e) => stages.push("PAGE ERROR " + e.message));
+window.result = { servers: {}, gather: null, api: typeof RTCPeerConnection, name: RTCPeerConnection.name, str: String(RTCPeerConnection).slice(0,60) };
+function probe(urls, timeoutMs) {
+  return new Promise((resolve) => {
+    const t0 = performance.now(); const seen = []; let done = false;
+    const finish = (status) => { if (done) return; done = true; try { pc.close(); } catch (e) {} resolve({ status, ms: Math.round(performance.now() - t0), seen }); };
+    const pc = new RTCPeerConnection({ iceServers: [{ urls }] });
+    pc.createDataChannel("x");
+    pc.onicecandidate = (e) => {
+      if (!e.candidate) { finish(seen.some((c) => / typ srflx/.test(c)) ? "ok" : "no-srflx"); return; }
+      seen.push(e.candidate.candidate);
+      if (/ typ srflx/.test(e.candidate.candidate)) finish("ok");
+    };
+    pc.createOffer().then((o) => pc.setLocalDescription(o)).catch((e) => finish("error " + e));
+    setTimeout(() => finish("timed out"), timeoutMs);
+  });
+}
+(async () => {
+  for (const u of ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478", "stun:global.stun.twilio.com:3478", "stun:stun.nextcloud.com:443"]) {
+    result.servers[u] = await probe(u, 5000);
+  }
+  // the "IP exposure" style: gather everything, finish on null candidate or state complete
+  result.gather = await new Promise((resolve) => {
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    const cands = []; const states = [];
+    pc.createDataChannel("");
+    pc.onicegatheringstatechange = () => { states.push(pc.iceGatheringState); if (pc.iceGatheringState === "complete") resolve({ via: "state", cands, states, sdp: pc.localDescription && pc.localDescription.sdp }); };
+    pc.onicecandidate = (e) => { if (e.candidate) cands.push(e.candidate.candidate); else resolve({ via: "null", cands, states, sdp: pc.localDescription && pc.localDescription.sdp }); };
+    pc.createOffer().then((o) => pc.setLocalDescription(o));
+    setTimeout(() => resolve({ via: "timeout", cands, states }), 10000);
+  });
+  result.stages = stages; result.done = true;
+})();
+</script>

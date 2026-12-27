@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>e2</title>
+<script>
+window.log = [];
+(async () => {
+  const pc = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+  pc.createDataChannel("x");
+  let nullSeen = null;
+  pc.addEventListener("icecandidate", (e) => { if (!e.candidate) nullSeen = performance.now(); });
+  const t0 = performance.now();
+  await pc.setLocalDescription(await pc.createOffer());
+  await new Promise((r) => setTimeout(r, 800));
+  const sdp = pc.localDescription.sdp;
+  log.push("sdp c= lines: " + sdp.split("\r\n").filter((l) => l.startsWith("c=")).join(" | "));
+  log.push("sdp candidates: " + sdp.split("\r\n").filter((l) => l.startsWith("a=candidate")).length + ", end-of-candidates=" + /a=end-of-candidates/.test(sdp));
+  log.push("state=" + pc.iceGatheringState + " null after " + Math.round(nullSeen - t0) + " ms");
+  // no STUN server named: a real browser has no srflx candidate
+  const pc2 = new RTCPeerConnection(); pc2.createDataChannel("y"); const c2 = [];
+  pc2.addEventListener("icecandidate", (e) => c2.push(e.candidate ? e.candidate.candidate.split(" ").slice(-1)[0] + ":" + e.candidate.type : "null"));
+  await pc2.setLocalDescription(await pc2.createOffer()); await new Promise((r) => setTimeout(r, 600));
+  log.push("no-stun candidates: " + c2.join(", "));
+  log.push("instanceof " + (pc instanceof RTCPeerConnection) + ", getStats " + typeof pc.getStats + ", constructor ok " + (pc.constructor === RTCPeerConnection));
+  window.done = true;
+})();
+</script>

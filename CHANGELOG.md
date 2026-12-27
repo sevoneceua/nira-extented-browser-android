@@ -3,6 +3,35 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 1.12
+
+### Fixed
+- **WebRTC substitution did not reach the page: the testmuai test still hung ("Gathering ICE
+  candidates", every STUN server "timed out") although the script ran.** Found by running the
+  extension in a real Firefox (162): Gecko calls an event-handler *property* (`pc.onicecandidate =
+  fn`) only for events the engine fires itself, never for script-made ones; `addEventListener`
+  listeners do get them. The made-up candidates therefore reached nobody that used the property,
+  which most pages and detectors do. The two handler properties (`onicecandidate`,
+  `onicegatheringstatechange`) are now served by a forwarding listener. In the same Firefox the
+  probe page of the test now gets 4 of 4 STUN servers answered in 126-213 ms with the proxy's
+  address, a masked local candidate, a patched session description (connection address and
+  candidates), a gathering that ends after about 0.2 s, no server-reflexive candidate when the
+  page names no STUN server, and `instanceof RTCPeerConnection` intact.
+- **The Info page did not come back in a profile whose saved tabs could not be restored.** The
+  rules that create and guard it were switched on after the restore in the same step, so an
+  exception in the restore (a damaged session file) skipped them for good, and nothing created the
+  page at any later start. The restore is now guarded, and the rules go on in every case; typing
+  `about:info` also switches them on and creates the page when it is missing. If the page still
+  cannot be shown, the reason is shown on screen instead of nothing.
+
+### Added
+- The profile card has an "Info page rules" line (rules on/off, where the Info page is among the
+  tabs, the last events: created, moved, duplicate removed, restore failed).
+- `tools/firefox-test`: runs the extension in a real desktop Firefox against test pages (setup in
+  the file's header), so engine behaviour is checked against Gecko and not against a fake.
+- The Node test's fake engine now has Gecko's handler-property behaviour, so it fails on the bug
+  above.
+
 ## 1.11
 
 ### Fixed
