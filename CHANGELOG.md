@@ -3,6 +3,18 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 1.13
+
+### Fixed
+- **The Info page existed but was not in the profile's tab list** ("typing `about:info` shows it,
+  but the first tab is again the old page after switching"). The tab list of a profile shows only
+  the tabs of that profile's container (`contextId`), and the Info tab was created in the container
+  the profile object names, which can differ from the one the profile's other tabs are in; such a
+  tab is in the store, selectable by typing its address, and invisible in the list. The Info tab is
+  now created in the container the other tabs are in (the most common one), and an Info tab found in
+  another container is replaced (and selected again if it was selected). The "Info page rules" line
+  shows the containers involved.
+
 ## 1.12
 
 ### Fixed

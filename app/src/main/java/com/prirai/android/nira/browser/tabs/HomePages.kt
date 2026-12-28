@@ -37,6 +37,20 @@ object HomePages {
     }
 
     /**
+     * The container (contextId) the Info tab must carry. The tab list of a profile shows only the
+     * tabs of that profile's container, so the Info tab must be in the one the other tabs are in -
+     * whatever the profile object says: a tab in another container exists in the store but is not
+     * in the list ("the Info page is gone"). [others] are the containers of the profile's other
+     * normal tabs; the most common one wins (ties: the first seen); with no other tab, [fallback].
+     */
+    fun containerFor(others: List<String?>, fallback: String?): String? {
+        if (others.isEmpty()) return fallback
+        val counts = LinkedHashMap<String?, Int>()
+        for (c in others) counts[c] = (counts[c] ?: 0) + 1
+        return counts.maxByOrNull { it.value }!!.key
+    }
+
+    /**
      * An "about:something" address typed or pasted into the address bar. It is an address, never
      * a search: it is loaded as typed (adding "https://" in front would break it).
      */

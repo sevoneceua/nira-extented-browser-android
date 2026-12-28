@@ -41,6 +41,9 @@ class StartPageLockMiddleware(
 
     @Volatile private var armed = false
 
+    /** The id of an Info tab that is being replaced on purpose (its removal is let through). */
+    @Volatile private var replacing: String? = null
+
     private val events = java.util.concurrent.ConcurrentLinkedDeque<String>()
 
     private fun log(message: String) {
@@ -75,7 +78,7 @@ class StartPageLockMiddleware(
                 }
             }
 
-            is TabListAction.RemoveTabAction -> if (isInfoTab(store.state, action.tabId)) return
+            is TabListAction.RemoveTabAction -> if (action.tabId != replacing && isInfoTab(store.state, action.tabId)) return
 
             is TabListAction.RemoveTabsAction -> {
                 val kept = action.tabIds.filterNot { isInfoTab(store.state, it) }
@@ -129,9 +132,29 @@ class StartPageLockMiddleware(
         val state = store.state
         val normal = state.tabs.filter { !it.content.private }
         val infos = normal.filter { HomePages.isInfo(it.content.url) }
+        // the container the profile's tab list shows: that of the other tabs
+        val container = HomePages.containerFor(
+            normal.filter { !HomePages.isInfo(it.content.url) }.map { it.contextId },
+            contextIdForInfoTab(),
+        )
+        if (infos.isNotEmpty() && infos.first().contextId != container) {
+            // an Info tab in another container is not in this profile's tab list: replace it
+            log("Info tab was in container ${infos.first().contextId}, the tabs are in $container: replaced")
+            val wrong = infos.first().id
+            val wasSelected = state.selectedTabId == wrong
+            replacing = wrong
+            try {
+                store.dispatch(TabListAction.RemoveTabAction(wrong))
+            } finally {
+                replacing = null
+            }
+            enforce(store)
+            if (wasSelected) main.post { showInfo(store) }
+            return
+        }
         if (infos.isEmpty()) {
-            val tab = createTab(url = START_URL, private = false, contextId = contextIdForInfoTab())
-            log("created the Info tab (${normal.size} other tabs)")
+            val tab = createTab(url = START_URL, private = false, contextId = container)
+            log("created the Info tab (${normal.size} other tabs, container $container)")
             store.dispatch(TabListAction.AddTabAction(tab, select = state.selectedTabId == null))
             normal.firstOrNull()?.let { first ->
                 store.dispatch(TabListAction.MoveTabsAction(listOf(tab.id), first.id, false))
@@ -153,7 +176,10 @@ class StartPageLockMiddleware(
         val index = normal.indexOfFirst { HomePages.isInfo(it.content.url) }
         val infos = normal.count { HomePages.isInfo(it.content.url) }
         val where = if (index < 0) "MISSING" else "tab ${index + 1} of ${normal.size}" + if (infos > 1) ", $infos copies" else ""
-        return "rules ${if (armed) "on" else "OFF"}; Info page: $where; " + events.joinToString(" | ").ifEmpty { "no events" }
+        val infoContainer = normal.firstOrNull { HomePages.isInfo(it.content.url) }?.contextId
+        val others = normal.filter { !HomePages.isInfo(it.content.url) }.groupingBy { it.contextId }.eachCount()
+        return "rules ${if (armed) "on" else "OFF"}; Info page: $where, container $infoContainer, other tabs $others; " +
+            events.joinToString(" | ").ifEmpty { "no events" }
     }
 
     private fun showInfo(store: Store<BrowserState, BrowserAction>): Boolean {

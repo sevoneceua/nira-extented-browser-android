@@ -46,4 +46,13 @@ class HomePagesTest {
         assertFalse(HomePages.isAboutAddress("https://example.org/about:x"))
         assertFalse(HomePages.isAboutAddress(null))
     }
+
+    @Test
+    fun theInfoTabGoesIntoTheContainerOfTheOtherTabs() {
+        assertEquals("profile_a", HomePages.containerFor(listOf("profile_a", "profile_a", null), "profile_b"))
+        assertEquals(null, HomePages.containerFor(listOf(null, null, "profile_a"), "profile_a"))
+        assertEquals("profile_b", HomePages.containerFor(emptyList(), "profile_b"))
+        // a tie: the one seen first
+        assertEquals("profile_a", HomePages.containerFor(listOf("profile_a", null), "x"))
+    }
 }
