@@ -3,6 +3,29 @@
 Release notes for NiraEx. Every published version has a `## <version>` section here; the release
 workflow uses it as the GitHub Release description and fails if it is missing.
 
+## 1.2
+
+### Fixed
+- **"Add current network" said the name could not be read although Location was allowed.** The app
+  did not declare the ordinary permissions `ACCESS_WIFI_STATE` and `ACCESS_NETWORK_STATE`, which
+  reading a Wi-Fi name and watching the network need; the error was swallowed and reported as an
+  unreadable name. Both are declared now. The name is also read the way Android 12+ wants (a network
+  callback that may see location-sensitive fields), with the old call as a fallback, and when it still
+  cannot be read, the message says why: only approximate location granted, Location switched off in
+  the quick settings, no Wi-Fi connected, an unknown name from Android (with the raw values).
+- **A profile limited to some Wi-Fi networks could leave them through mobile data.** An allowed
+  Wi-Fi without internet makes Android send the traffic through mobile data. The profile is now
+  blocked while the phone's default network is mobile data, with its own message on the blocking
+  page. The gateway also checks the network again once an upstream connection is made, so a
+  connection started just before the network changed is closed too.
+
+### Added
+- **"Choose from nearby networks"** in the Wi-Fi settings of a profile: the networks in range from the
+  phone's last scan, tap to allow. (A normal app cannot read the phone's list of saved networks;
+  Android closed that in version 10 - see TODO.)
+- A hint in the proxy section: a proxy is optional (a profile can work without one, e.g. only on
+  selected Wi-Fi networks).
+
 ## 1.13
 
 ### Fixed

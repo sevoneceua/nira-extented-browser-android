@@ -4,6 +4,7 @@ import com.prirai.android.nira.browser.profile.WifiRules.Decision
 import com.prirai.android.nira.browser.profile.WifiRules.Reason
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WifiRulesTest {
@@ -45,5 +46,25 @@ class WifiRulesTest {
     @Test
     fun theNameMustMatchExactly() {
         assertEquals(Decision.Blocked(Reason.NOT_ALLOWED, "home"), WifiRules.decide(allowed, listOf("home")))
+    }
+
+    @Test
+    fun anAllowedNetworkWhoseTrafficGoesThroughMobileDataIsBlocked() {
+        assertEquals(Decision.Blocked(Reason.MOBILE_DATA, "Home"), WifiRules.decide(allowed, listOf("Home"), defaultIsCellular = true))
+        assertEquals(Decision.Allowed("Home"), WifiRules.decide(allowed, listOf("Home"), defaultIsCellular = false))
+        // mobile data as the default changes nothing for a network that is not allowed anyway
+        assertEquals(Decision.Blocked(Reason.NOT_ALLOWED, "Cafe"), WifiRules.decide(allowed, listOf("Cafe"), defaultIsCellular = true))
+    }
+
+    @Test
+    fun theReasonForAnUnreadableNameIsSpelledOut() {
+        val a = WifiRules.explainUnreadable(34, fineLocation = false, coarseLocation = true, locationOn = true, wifiStatePermission = true, wifiNetworks = 1, raw = "caps=<unknown ssid>")
+        assertTrue(a, a.contains("precise location"))
+        val b = WifiRules.explainUnreadable(34, true, true, locationOn = false, wifiStatePermission = true, wifiNetworks = 1, raw = "")
+        assertTrue(b, b.contains("switched off"))
+        val c = WifiRules.explainUnreadable(34, true, true, true, wifiStatePermission = false, wifiNetworks = 0, raw = "")
+        assertTrue(c, c.contains("Wi-Fi state permission") && c.contains("no Wi-Fi network"))
+        val d = WifiRules.explainUnreadable(34, true, true, true, true, 1, "caps=<unknown ssid>, legacy=<unknown ssid>")
+        assertTrue(d, d.contains("unknown name") && d.contains("legacy="))
     }
 }

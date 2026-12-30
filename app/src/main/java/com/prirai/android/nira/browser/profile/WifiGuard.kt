@@ -10,6 +10,8 @@ import android.net.NetworkRequest
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,8 +38,10 @@ object WifiGuard {
     val state: StateFlow<State> = _state.asStateFlow()
 
     @Volatile private var allowed: List<String> = emptyList()
+    @Volatile private var defaultCellular = false
     private val wifi = HashMap<Network, String?>()
     private var callback: ConnectivityManager.NetworkCallback? = null
+    private var defaultCallback: ConnectivityManager.NetworkCallback? = null
 
     /** Why a connection is refused right now, or null when it may pass. */
     fun blockReason(): String? = (state.value as? State.Blocked)?.let { "not on an allowed Wi-Fi network (${it.reason})" }
@@ -79,11 +83,31 @@ object WifiGuard {
         } catch (e: Exception) {
             // no way to tell where the phone is: stay blocked
         }
+
+        // Where Android actually sends the traffic: an allowed Wi-Fi without internet makes the
+        // phone fall back to mobile data, which is a way out of the limit.
+        val defaultCb = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                defaultCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+                recompute()
+            }
+
+            override fun onLost(network: Network) {
+                defaultCellular = false
+                recompute()
+            }
+        }
+        defaultCallback = defaultCb
+        try {
+            cm.registerDefaultNetworkCallback(defaultCb)
+        } catch (e: Exception) {
+            // the Wi-Fi callback alone still guards the profile
+        }
     }
 
     private fun recompute() {
         val connected = synchronized(wifi) { wifi.values.toList() }
-        val next: State = when (val d = WifiRules.decide(allowed, connected)) {
+        val next: State = when (val d = WifiRules.decide(allowed, connected, defaultCellular)) {
             is WifiRules.Decision.Allowed -> State.Allowed(d.ssid)
             is WifiRules.Decision.Blocked -> State.Blocked(d.reason, d.ssid)
         }
@@ -108,7 +132,96 @@ object WifiGuard {
     fun hasLocationPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    /** The name of the Wi-Fi network the phone is on now (for the "add current network" button), or null. */
-    fun currentSsid(context: Context): String? =
-        if (hasLocationPermission(context)) WifiRules.normalizeSsid(legacySsid(context)) else null
+    class SsidReading(val ssid: String?, val details: String)
+
+    /**
+     * The name of the Wi-Fi network the phone is on now, asked the way Android 12+ wants it (a
+     * network callback that is allowed to see location-sensitive fields), with the old call as a
+     * fallback. [onResult] is called once, on the main thread; when the name cannot be read it says why.
+     */
+    fun readCurrentSsid(context: Context, timeoutMs: Long = 2500, onResult: (SsidReading) -> Unit) {
+        val app = context.applicationContext
+        val main = Handler(Looper.getMainLooper())
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        var cb: ConnectivityManager.NetworkCallback? = null
+        var lastRaw = ""
+
+        fun finish(ssid: String?) {
+            if (!finished.compareAndSet(false, true)) return
+            cb?.let { try { cm.unregisterNetworkCallback(it) } catch (_: Exception) {} }
+            main.post { onResult(SsidReading(ssid, if (ssid != null) "" else explain(app, lastRaw))) }
+        }
+
+        fun look(caps: NetworkCapabilities) {
+            val fromCaps = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) (caps.transportInfo as? WifiInfo)?.ssid else null
+            val legacy = legacySsid(app)
+            lastRaw = "caps=$fromCaps, legacy=$legacy"
+            val ssid = WifiRules.normalizeSsid(fromCaps) ?: WifiRules.normalizeSsid(legacy)
+            if (ssid != null) finish(ssid)
+        }
+
+        val callbackObject: ConnectivityManager.NetworkCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            object : ConnectivityManager.NetworkCallback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = look(caps)
+            }
+        } else {
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = look(caps)
+            }
+        }
+        cb = callbackObject
+        try {
+            cm.registerNetworkCallback(
+                NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
+                callbackObject,
+            )
+        } catch (e: Exception) {
+            lastRaw = "callback: ${e.javaClass.simpleName}: ${e.message}"
+            // the old call may still work
+            val ssid = WifiRules.normalizeSsid(legacySsid(app))
+            main.post { finish(ssid) }
+            return
+        }
+        main.postDelayed({ finish(null) }, timeoutMs)
+    }
+
+    private fun explain(context: Context, raw: String): String {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val wifiNetworks = try {
+            @Suppress("DEPRECATION")
+            cm.allNetworks.count { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
+        } catch (e: Exception) {
+            -1
+        }
+        val locationOn: Boolean? = try {
+            val lm = context.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm.isLocationEnabled else null
+        } catch (e: Exception) {
+            null
+        }
+        return WifiRules.explainUnreadable(
+            sdk = Build.VERSION.SDK_INT,
+            fineLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED,
+            coarseLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED,
+            locationOn = locationOn,
+            wifiStatePermission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_WIFI_STATE) == PackageManager.PERMISSION_GRANTED,
+            wifiNetworks = wifiNetworks,
+            raw = raw,
+        )
+    }
+
+    /**
+     * Names of the Wi-Fi networks the phone has seen in its last scan, strongest first. A normal
+     * app cannot read the phone's list of SAVED networks (Android closed that in version 10); the
+     * networks in range are what it can offer. Needs the location permission.
+     */
+    @Suppress("DEPRECATION")
+    fun nearbySsids(context: Context): List<String> = try {
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        try { wm.startScan() } catch (_: Exception) {} // throttled by Android; the last result is read anyway
+        wm.scanResults.sortedByDescending { it.level }.mapNotNull { WifiRules.normalizeSsid(it.SSID) }.distinct()
+    } catch (e: Exception) {
+        emptyList()
+    }
 }

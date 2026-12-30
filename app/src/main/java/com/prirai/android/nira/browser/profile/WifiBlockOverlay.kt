@@ -72,6 +72,7 @@ object WifiBlockOverlay {
                         WifiRules.Reason.NO_WIFI -> stringResource(R.string.np_wifi_blocked_no_wifi)
                         WifiRules.Reason.NAME_UNREADABLE -> stringResource(R.string.np_wifi_blocked_unreadable)
                         WifiRules.Reason.NOT_ALLOWED -> stringResource(R.string.np_wifi_blocked_not_allowed, blocked.ssid.orEmpty())
+                        WifiRules.Reason.MOBILE_DATA -> stringResource(R.string.np_wifi_blocked_mobile)
                     },
                     textAlign = TextAlign.Center,
                 )

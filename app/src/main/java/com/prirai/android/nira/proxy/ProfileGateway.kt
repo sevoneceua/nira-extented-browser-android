@@ -38,7 +38,13 @@ class ProfileGateway(
         pool = UpstreamPool(upstreams, listener)
         server = Socks5Server { host, port ->
             gate()?.let { throw AllUpstreamsDownException(it) }
-            pool.connect(host, port)
+            val tunnel = pool.connect(host, port)
+            // the network may have changed while the connection was being made
+            gate()?.let {
+                tunnel.close()
+                throw AllUpstreamsDownException(it)
+            }
+            tunnel
         }
         monitor = HealthMonitor(pool, upstreams, probeHost = probeHost, intervalMs = probeIntervalMs)
     }

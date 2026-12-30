@@ -320,18 +320,32 @@ internal fun ProfileEditScreen(
             Text(stringResource(R.string.np_section_wifi), style = MaterialTheme.typography.titleMedium)
             val unreadable = stringResource(R.string.np_wifi_unreadable)
             fun addCurrentNetwork() {
-                val current = com.prirai.android.nira.browser.profile.WifiGuard.currentSsid(context)
-                if (current == null) {
-                    wifiNote = unreadable
-                } else {
-                    wifiNote = null
-                    if (current !in allowedWifi) allowedWifi.add(current)
-                    error = null
+                wifiNote = null
+                com.prirai.android.nira.browser.profile.WifiGuard.readCurrentSsid(context) { reading ->
+                    val current = reading.ssid
+                    if (current == null) {
+                        wifiNote = unreadable + " (" + reading.details + ")"
+                    } else {
+                        if (current !in allowedWifi) allowedWifi.add(current)
+                        error = null
+                    }
                 }
             }
+            var nearby by remember { mutableStateOf<List<String>>(emptyList()) }
+            var showNearby by remember { mutableStateOf(false) }
             val askLocation = androidx.activity.compose.rememberLauncherForActivityResult(
                 androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
             ) { granted -> if (granted) addCurrentNetwork() else wifiNote = unreadable }
+            val askNearby = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+            ) { granted ->
+                if (granted) {
+                    nearby = com.prirai.android.nira.browser.profile.WifiGuard.nearbySsids(context)
+                    showNearby = true
+                } else {
+                    wifiNote = unreadable
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.np_wifi_only), modifier = Modifier.weight(1f))
                 androidx.compose.material3.Switch(checked = wifiOnly, onCheckedChange = { wifiOnly = it; error = null })
@@ -372,10 +386,49 @@ internal fun ProfileEditScreen(
                         },
                     ) { Text(stringResource(R.string.np_wifi_add_current)) }
                 }
+                OutlinedButton(
+                    onClick = {
+                        if (com.prirai.android.nira.browser.profile.WifiGuard.hasLocationPermission(context)) {
+                            nearby = com.prirai.android.nira.browser.profile.WifiGuard.nearbySsids(context)
+                            showNearby = true
+                        } else {
+                            askNearby.launch(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                        }
+                    },
+                ) { Text(stringResource(R.string.np_wifi_nearby)) }
+                if (showNearby) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { showNearby = false },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { showNearby = false }) {
+                                Text(stringResource(android.R.string.ok))
+                            }
+                        },
+                        title = { Text(stringResource(R.string.np_wifi_nearby_title)) },
+                        text = {
+                            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                                if (nearby.isEmpty()) {
+                                    Text(stringResource(R.string.np_wifi_nearby_empty))
+                                } else {
+                                    nearby.forEach { ssid ->
+                                        androidx.compose.material3.TextButton(
+                                            onClick = {
+                                                if (ssid !in allowedWifi) allowedWifi.add(ssid)
+                                                showNearby = false
+                                                error = null
+                                            },
+                                        ) { Text(ssid) }
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
                 wifiNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
 
             Text(stringResource(R.string.np_section_proxies), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.np_proxies_optional), style = MaterialTheme.typography.bodySmall)
             Text(
                 stringResource(R.string.np_proxy_failover_hint),
                 style = MaterialTheme.typography.bodySmall,

@@ -214,4 +214,9 @@
     <string name="np_chk_webrtcscript">Скрипт подмены WebRTC</string>
     <string name="np_info_webrtc_script">Скрипт WebRTC</string>
     <string name="np_info_guard">Правила страницы Info</string>
+    <string name="np_wifi_nearby">Выбрать из ближайших сетей</string>
+    <string name="np_wifi_nearby_title">Ближайшие сети</string>
+    <string name="np_wifi_nearby_empty">Сетей не видно: Android ограничивает сканирование или выключено местоположение. Введите название вручную.</string>
+    <string name="np_wifi_blocked_mobile">Разрешённая сеть Wi\u2011Fi подключена, но телефон отправил бы трафик через мобильный интернет (у Wi\u2011Fi может не быть выхода в интернет). Профиль остаётся заблокированным.</string>
+    <string name="np_proxies_optional">Прокси необязателен: профиль может работать и без него, например только в выбранных сетях Wi\u2011Fi.</string>
 </resources>
